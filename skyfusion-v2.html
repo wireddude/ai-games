@@ -37,8 +37,11 @@
   #scorebox{top:calc(12px + var(--safe-t));left:50%;transform:translateX(-50%);text-align:center;padding:8px 16px 9px;min-width:148px}
   #scorebox b{font-size:26px;color:var(--gold);font-variant-numeric:tabular-nums;text-shadow:0 0 16px rgba(255,211,138,.35)}
   #rings{display:block;margin-top:2px;font-size:11px;letter-spacing:.08em;color:var(--cyan);font-weight:700}
-  #next,#bandit{display:block;font-size:10px;color:var(--muted);letter-spacing:.08em;min-height:13px}
+  #next,#bandit,#kills,#gearRead{display:block;font-size:10px;color:var(--muted);letter-spacing:.08em;min-height:13px}
   #bandit{color:#ffb48a;font-weight:800}
+  #kills{color:var(--gold);font-weight:800}
+  #gearRead{font-weight:800;color:#9dffc4}
+  #gearRead.up{color:#ffb48a}
   #rightpack{top:calc(12px + var(--safe-t));right:calc(12px + var(--safe-r));display:flex;gap:8px;align-items:flex-start}
   #horizon{width:78px;height:78px;border-radius:50%;overflow:hidden;position:relative;border:2px solid rgba(236,248,252,.85);
     box-shadow:0 6px 18px rgba(0,0,0,.35), inset 0 0 0 3px rgba(8,24,36,.35)}
@@ -79,6 +82,9 @@
     background:radial-gradient(circle at 40% 32%, #ffb1a4, #d6453c 62%, #8e241e);
     color:#fff;font-size:13px;letter-spacing:.14em;box-shadow:0 8px 18px rgba(0,0,0,.35);touch-action:none}
   #fireBtn.hot{filter:brightness(1.25)}
+  #acts{position:fixed;z-index:7;right:calc(74px + var(--safe-r));bottom:calc(112px + var(--safe-b));
+    display:flex;flex-direction:column;gap:6px;pointer-events:auto}
+  #acts button{width:74px;min-height:44px;padding:0 4px;font-size:10px;letter-spacing:.08em}
   #reticle{left:50%;top:50%;width:34px;height:34px;transform:translate(-50%,-50%);opacity:.55}
   #reticle:before,#reticle:after{content:"";position:absolute;background:#f4fbff}
   #reticle:before{width:1px;height:14px;left:50%;top:10px}
@@ -122,6 +128,8 @@
     #horizon{width:60px;height:60px}
     #stats .cell{min-width:58px}
     #fireBtn{width:68px;height:68px}
+    #acts{right:calc(68px + var(--safe-r));bottom:calc(104px + var(--safe-b))}
+    #acts button{width:68px;min-height:40px}
   }
   @media (max-height:680px){
     .card{padding:12px}
@@ -145,6 +153,8 @@
     <b id="score">0</b>
     <span id="rings">0 / 8 RINGS</span>
     <span id="next"></span>
+    <span id="kills">0 KILLS</span>
+    <span id="gearRead">GEAR UP</span>
     <span id="bandit">SKIES CLEAR</span>
   </div>
   <div id="rightpack" class="hud">
@@ -163,17 +173,22 @@
       <button id="pauseBtn" type="button">❚❚ PAUSE</button>
     </div>
   </div>
-  <div id="hint" class="hud">WASD / ARROWS FLY · SHIFT CTRL OR +/- POWER · WHEEL POWER · SPACE FIRES · DRAG STEERS · Q PLANE · G BANDITS · H TRAFFIC · T DAY/NIGHT · P PAUSE</div>
+  <div id="hint" class="hud">WASD / ARROWS FLY · E GEAR · L / DOUBLE-TAP W LOOP · B / DOUBLE-TAP A·D ROLL · SPACE FIRES · Q PLANE · G BANDITS · P PAUSE</div>
   <div id="reticle" class="hud"></div>
   <div id="toast" class="hud"></div>
   <div id="pips"></div>
   <div id="stick" class="hud"><i class="v"></i><i class="h"></i><div id="knob"></div></div>
   <div id="thrSlider" class="hud glass"><div class="cap">THR</div><div id="sliderTrack"><div id="sliderFill"></div></div></div>
+  <div id="acts" class="hud">
+    <button id="gearBtn" type="button">GEAR UP</button>
+    <button id="loopBtn" type="button">LOOP</button>
+    <button id="rollBtn" type="button">ROLL</button>
+  </div>
   <button id="fireBtn" type="button">FIRE</button>
   <div id="start">
     <div class="card glass">
       <h1>SKYFUSION</h1>
-      <p class="lede">San Diego, sketched from the air. Pick a plane, lift off Lindbergh Field, thread the rings over the bay, the bridge, downtown, Cowles Mountain, and Point Loma. Bandits drop in every minute or so. You do not need to fly like a pilot.</p>
+      <p class="lede">San Diego, sketched from the air. Pick a plane, lift off Lindbergh Field, thread the rings over the bay, the bridge, downtown, and Point Loma. Put the gear down to land. Anything solid — towers, the bridge, other aircraft — is a crash. Bandits and airliners can be shot down.</p>
       <div class="planes" id="planes"></div>
       <div class="keys">
         <div><b>W / ↑</b> · nose up, climb</div>
@@ -183,7 +198,10 @@
         <div><b>Shift / +</b> · throttle up</div>
         <div><b>Ctrl / −</b> · throttle down</div>
         <div><b>Wheel</b> · throttle</div>
-        <div><b>Space / F</b> · fire</div>
+        <div><b>Space / F</b> · fire (bandits and airliners)</div>
+        <div><b>E</b> · landing gear</div>
+        <div><b>L</b> · loop · double-tap or hold W</div>
+        <div><b>B</b> · barrel roll · double-tap A / D</div>
         <div><b>Drag</b> · up climbs, sideways turns</div>
         <div><b>Stick</b> · same on touch</div>
         <div><b>Slider</b> · touch throttle</div>
@@ -195,10 +213,10 @@
         <div><b>P / Esc</b> · pause (auto on window blur)</div>
       </div>
       <button id="fly" type="button">FLY</button>
-      <div class="foot">Release the stick and the wings level themselves. K calls one practice bandit. Audio starts on the first tap or key.</div>
+      <div class="foot">Release the stick and the wings level themselves. Hold pitch, double-tap W, or press L to loop. Gear down on the runway is a landing; gear up is a belly crash. K calls one practice bandit.</div>
     </div>
   </div>
-  <div id="crash"><div class="card glass"><h1 style="font-size:40px">HIT</h1><p class="lede" id="crashWhy">Respawning at Lindbergh Field.</p><button id="again" type="button">RESPAWN</button></div></div>
+  <div id="crash"><div class="card glass"><h1 id="crashTitle" style="font-size:40px">CRASH</h1><p class="lede" id="crashWhy">Respawning at Lindbergh Field.</p><button id="again" type="button">RESPAWN</button></div></div>
   <div id="pause"><div class="card glass"><h1 style="font-size:40px">PAUSED</h1><p class="lede">The sky holds still. Resume when you're ready.</p><button id="resumeBtn" type="button">▶ RESUME</button></div></div>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
@@ -329,7 +347,7 @@ function terrainColor(x, z, h, land, out){
 const PRESETS = {
   low:  { seg: 100, ocean: 36, clouds: 7,  hi: 3, palms: 22, cypress: 14, dpr: 1.15, foam: 40 },
   med:  { seg: 136, ocean: 60, clouds: 11, hi: 5, palms: 46, cypress: 26, dpr: 1.5,  foam: 28 },
-  high: { seg: 176, ocean: 84, clouds: 16, hi: 7, palms: 68, cypress: 36, dpr: 2,    foam: 22 }
+  high: { seg: 176, ocean: 84, clouds: 20, hi: 9, palms: 68, cypress: 36, dpr: 2,    foam: 22 }
 };
 let quality = coarse ? "med" : "high";
 let qualityLock = false;
@@ -787,16 +805,121 @@ function setQuality(level, lock){
   if (b) b.textContent = level.toUpperCase();
 }
 
+/* ---------- scenery collision (static AABBs + bridge segments, spatial hash) ---------- */
+const CELL = 200;
+const solids = [];
+const solidGrid = new Map();
+const hitList = [];
+let hitStamp = 1;
+function gkey(ix, iz){ return (ix + 80) * 512 + (iz + 80); }
+function indexSolid(s){
+  const ix0 = Math.floor(s.minX / CELL), ix1 = Math.floor(s.maxX / CELL);
+  const iz0 = Math.floor(s.minZ / CELL), iz1 = Math.floor(s.maxZ / CELL);
+  for (let ix = ix0; ix <= ix1; ix++){
+    for (let iz = iz0; iz <= iz1; iz++){
+      const k = gkey(ix, iz);
+      let b = solidGrid.get(k);
+      if (!b) solidGrid.set(k, b = []);
+      b.push(s);
+    }
+  }
+}
+function addSolid(cx, cy, cz, hx, hy, hz, tag){
+  const s = {
+    kind: "box", tag, stamp: 0,
+    minX: cx - hx, maxX: cx + hx, minY: cy - hy, maxY: cy + hy, minZ: cz - hz, maxZ: cz + hz
+  };
+  solids.push(s);
+  indexSolid(s);
+  return s;
+}
+function addDeck(ax, ay, az, bx, by, bz, halfW, halfH, tag){
+  const s = {
+    kind: "seg", tag, stamp: 0, ax, ay, az, bx, by, bz, halfW, halfH,
+    minX: Math.min(ax, bx) - halfW, maxX: Math.max(ax, bx) + halfW,
+    minY: Math.min(ay, by) - halfH, maxY: Math.max(ay, by) + halfH,
+    minZ: Math.min(az, bz) - halfW, maxZ: Math.max(az, bz) + halfW
+  };
+  solids.push(s);
+  indexSolid(s);
+  return s;
+}
+function segAABB(x0, y0, z0, x1, y1, z1, b, pad){
+  let t0 = 0, t1 = 1;
+  const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+  function slab(p, dp, min, max){
+    if (Math.abs(dp) < 1e-7) return p >= min && p <= max;
+    let a = (min - p) / dp, c = (max - p) / dp;
+    if (a > c){ const s = a; a = c; c = s; }
+    if (a > t0) t0 = a;
+    if (c < t1) t1 = c;
+    return t0 <= t1;
+  }
+  return slab(x0, dx, b.minX - pad, b.maxX + pad)
+    && slab(y0, dy, b.minY - pad, b.maxY + pad)
+    && slab(z0, dz, b.minZ - pad, b.maxZ + pad);
+}
+function nearDeck(px, py, pz, s, pad){
+  const abx = s.bx - s.ax, aby = s.by - s.ay, abz = s.bz - s.az;
+  const len2 = abx * abx + aby * aby + abz * abz || 1;
+  const t = clamp(((px - s.ax) * abx + (py - s.ay) * aby + (pz - s.az) * abz) / len2, 0, 1);
+  const dx = px - (s.ax + abx * t), dy = py - (s.ay + aby * t), dz = pz - (s.az + abz * t);
+  return Math.abs(dy) <= s.halfH + pad && dx * dx + dz * dz <= (s.halfW + pad) * (s.halfW + pad);
+}
+function collectHits(x0, z0, x1, z1){
+  hitList.length = 0;
+  hitStamp++;
+  for (let i = 0; i < 3; i++){
+    const t = i * 0.5;
+    const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+    const ix = Math.floor(x / CELL), iz = Math.floor(z / CELL);
+    for (let dx = -1; dx <= 1; dx++){
+      for (let dz = -1; dz <= 1; dz++){
+        const b = solidGrid.get(gkey(ix + dx, iz + dz));
+        if (!b) continue;
+        for (let k = 0; k < b.length; k++){
+          const s = b[k];
+          if (s.stamp === hitStamp) continue;
+          s.stamp = hitStamp;
+          hitList.push(s);
+        }
+      }
+    }
+  }
+}
+function sceneryHit(x0, y0, z0, x1, y1, z1, pad){
+  collectHits(x0, z0, x1, z1);
+  const mx = (x0 + x1) * 0.5, my = (y0 + y1) * 0.5, mz = (z0 + z1) * 0.5;
+  for (let i = 0; i < hitList.length; i++){
+    const s = hitList[i];
+    if (s.kind === "box"){
+      if (segAABB(x0, y0, z0, x1, y1, z1, s, pad)) return s;
+    } else if (nearDeck(x0, y0, z0, s, pad) || nearDeck(x1, y1, z1, s, pad) || nearDeck(mx, my, mz, s, pad)) return s;
+  }
+  return null;
+}
+const CRASH_WHY = {
+  building: "You flew into a building.",
+  bridge: "Clipped the bridge.",
+  pier: "The bridge pier is solid.",
+  tower: "The tower won.",
+  crane: "That crane is steel.",
+  boat: "That boat is not a runway.",
+  lighthouse: "Point Loma lighthouse is closed.",
+  plane: "Mid-air collision."
+};
+
 /* ---------- city, bridge, field ---------- */
 const concrete = new THREE.MeshStandardMaterial({ color: 0xc5c9ce, roughness: 0.7, metalness: 0.08 });
 const asphalt = new THREE.MeshStandardMaterial({ color: 0x3e474c, roughness: 0.92 });
 const glassMat = new THREE.MeshStandardMaterial({ map: winTex, color: 0xd5e4ee, roughness: 0.32, metalness: 0.42, emissive: 0x1b2834, emissiveIntensity: 0.45 });
 const sandMat = new THREE.MeshStandardMaterial({ color: 0xd9c7a4, roughness: 0.78 });
 const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.45, metalness: 0.08 });
-function box(w, h, d, mat, x, y, z, parent){
+function box(w, h, d, mat, x, y, z, parent, tag){
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   m.position.set(x, y, z);
   (parent || scene).add(m);
+  if (tag) addSolid(x, y, z, w * 0.5, h * 0.5, d * 0.5, tag);
   return m;
 }
 (function city(){
@@ -810,7 +933,7 @@ function box(w, h, d, mat, x, y, z, parent){
   for (const [x, z, w, d, h] of heroes){
     if (!isLand(x, z)) continue;
     const base = terrainHeight(x, z);
-    box(w, h, d, glassMat, x, base + h / 2, z);
+    box(w, h, d, glassMat, x, base + h / 2, z, scene, "building");
   }
   for (let i = 0; i < 16; i++){
     const x = 310 + rng() * 230;
@@ -819,11 +942,36 @@ function box(w, h, d, mat, x, y, z, parent){
     if (Math.abs(x - RUNWAY.x) < 280 && Math.abs(z - RUNWAY.z) < 60) continue;
     const w = 12 + rng() * 16, d = 12 + rng() * 14, h = 8 + rng() * 20;
     const base = terrainHeight(x, z);
-    box(w, h, d, rng() > 0.5 ? sandMat : whiteMat, x, base + h / 2, z);
+    box(w, h, d, rng() > 0.5 ? sandMat : whiteMat, x, base + h / 2, z, scene, "building");
   }
   const hotelY = terrainHeight(80, 575);
-  box(72, 14, 26, new THREE.MeshStandardMaterial({ color: 0x8d3d3a, roughness: 0.7 }), 80, hotelY + 7, 575);
-  box(76, 3, 30, new THREE.MeshStandardMaterial({ color: 0x6e2e2c, roughness: 0.65 }), 80, hotelY + 15.5, 575);
+  box(72, 14, 26, new THREE.MeshStandardMaterial({ color: 0x8d3d3a, roughness: 0.7 }), 80, hotelY + 7, 575, scene, "building");
+  box(76, 3, 30, new THREE.MeshStandardMaterial({ color: 0x6e2e2c, roughness: 0.65 }), 80, hotelY + 15.5, 575, scene, "building");
+})();
+(function extraSkyline(){
+  const rng = mulberry(99);
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  const mesh = new THREE.InstancedMesh(geo, glassMat, 40);
+  const dummy = new THREE.Object3D();
+  let n = 0, guard = 0;
+  while (n < 40 && guard++ < 500){
+    const x = 290 + rng() * 250;
+    const z = -140 + rng() * 280;
+    if (!isLand(x, z)) continue;
+    if (Math.abs(x - RUNWAY.x) < 320 && Math.abs(z - RUNWAY.z) < 90) continue;
+    const w = 11 + rng() * 12, d = 11 + rng() * 11, h = 18 + rng() * 46;
+    const base = terrainHeight(x, z);
+    dummy.position.set(x, base + h * 0.5, z);
+    dummy.scale.set(w, h, d);
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(n, dummy.matrix);
+    addSolid(x, base + h * 0.5, z, w * 0.5, h * 0.5, d * 0.5, "building");
+    n++;
+  }
+  mesh.count = n;
+  mesh.instanceMatrix.needsUpdate = true;
+  scene.add(mesh);
 })();
 (function bridge(){
   const p0 = new THREE.Vector3(350, 16, 145);
@@ -841,6 +989,7 @@ function box(w, h, d, mat, x, y, z, parent){
     deck.position.copy(mid);
     deck.lookAt(b.x, b.y, b.z);
     scene.add(deck);
+    addDeck(a.x, a.y, a.z, b.x, b.y, b.z, 9, 3.1, "bridge");
     const rail = new THREE.Mesh(new THREE.BoxGeometry(16.2, 1.1, len), edge);
     rail.position.copy(mid);
     rail.position.y += 1.5;
@@ -851,6 +1000,7 @@ function box(w, h, d, mat, x, y, z, parent){
       const pier = new THREE.Mesh(new THREE.BoxGeometry(3.4, ph, 7), concrete);
       pier.position.set(mid.x, ph / 2, mid.z);
       scene.add(pier);
+      addSolid(mid.x, ph / 2, mid.z, 2.4, ph / 2, 4.2, "pier");
     }
   }
 })();
@@ -903,9 +1053,9 @@ let airportBeacon = null, windsock = null;
     }
   }
   scene.add(lamps);
-  const term = box(90, 18, 36, whiteMat, RUNWAY.x - 40, y + 9, RUNWAY.z - 78);
+  const term = box(90, 18, 36, whiteMat, RUNWAY.x - 40, y + 9, RUNWAY.z - 78, scene, "building");
   box(90, 7, 2, new THREE.MeshStandardMaterial({ color: 0x8fd0e2, emissive: 0x245868, emissiveIntensity: 0.55, roughness: 0.25 }), RUNWAY.x - 40, y + 14, RUNWAY.z - 60);
-  box(70, 16, 40, sandMat, RUNWAY.x + 120, y + 8, RUNWAY.z - 86);
+  box(70, 16, 40, sandMat, RUNWAY.x + 120, y + 8, RUNWAY.z - 86, scene, "building");
   const tower = new THREE.Group();
   tower.position.set(RUNWAY.x - 150, y, RUNWAY.z - 96);
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(6, 8, 42, 12), whiteMat);
@@ -916,6 +1066,7 @@ let airportBeacon = null, windsock = null;
   beacon.position.y = 53; tower.add(beacon);
   tower.userData.beacon = beacon;
   scene.add(tower);
+  addSolid(RUNWAY.x - 150, y + 27, RUNWAY.z - 96, 12, 28, 12, "tower");
   airportBeacon = beacon;
   const sock = new THREE.Group();
   sock.position.set(RUNWAY.x + 180, y, RUNWAY.z - 48);
@@ -940,6 +1091,7 @@ let airportBeacon = null, windsock = null;
   lampMats.push(lampMat2);
   lamp.position.y = 30; light.add(lamp);
   scene.add(light);
+  addSolid(lx, base + 16, lz, 5, 18, 5, "lighthouse");
   const road = new THREE.Mesh(new THREE.BoxGeometry(9, 0.35, 520), asphalt);
   road.position.set(72, 2.5, 910);
   road.rotation.y = Math.atan2(60, 500);
@@ -954,6 +1106,7 @@ let airportBeacon = null, windsock = null;
     const boom = new THREE.Mesh(new THREE.BoxGeometry(2, 1.5, 58), craneMat);
     boom.position.set(0, 52, 16); g.add(boom);
     scene.add(g);
+    addSolid(x, h + 28, z, 16, 30, 20, "crane");
   }
   const hullMat = new THREE.MeshStandardMaterial({ color: 0xf7f8fb, roughness: 0.4, metalness: 0.18 });
   const cabMat = new THREE.MeshStandardMaterial({ color: 0x1e5168, roughness: 0.45 });
@@ -966,6 +1119,7 @@ let airportBeacon = null, windsock = null;
     g.position.set(x, 0.3, z);
     g.rotation.y = rot;
     scene.add(g);
+    addSolid(x, 2.2, z, 10, 3.2, 5, "boat");
   }
 })();
 
@@ -1035,6 +1189,45 @@ function fuselageGeo(profile, seg){
   geo.rotateX(-Math.PI / 2);
   return geo;
 }
+const gearWheel = new THREE.CylinderGeometry(0.3, 0.3, 0.22, 8);
+gearWheel.rotateZ(Math.PI / 2);
+gearWheel.userData.keep = true;
+const gearStrutMat = new THREE.MeshStandardMaterial({ color: 0xd5dbe0, roughness: 0.32, metalness: 0.62 });
+const gearWheelMat = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.78, metalness: 0.2 });
+function attachGear(g, legs){
+  const gear = new THREE.Group();
+  for (const [x, y, z, h, twin] of legs){
+    const leg = new THREE.Group();
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.08, h, 5), gearStrutMat);
+    strut.position.y = -h * 0.5;
+    leg.add(strut);
+    const w = new THREE.Mesh(gearWheel, gearWheelMat);
+    w.position.y = -h;
+    leg.add(w);
+    if (twin){
+      const w2 = new THREE.Mesh(gearWheel, gearWheelMat);
+      w2.position.set(0.28, -h, 0);
+      w.position.x = -0.28;
+      leg.add(w2);
+    }
+    leg.position.set(x, y, z);
+    leg.userData.baseY = y;
+    gear.add(leg);
+  }
+  g.add(gear);
+  g.userData.gear = gear;
+}
+function addNavLights(g, span, y, z){
+  const left = new THREE.MeshBasicMaterial({ color: 0xff3355 });
+  const right = new THREE.MeshBasicMaterial({ color: 0x39f59a });
+  const tail = new THREE.MeshBasicMaterial({ color: 0xfff4d2 });
+  const geo = new THREE.SphereGeometry(0.16, 6, 5);
+  geo.userData.keep = true;
+  const l = new THREE.Mesh(geo, left); l.position.set(-span, y, z); g.add(l);
+  const r = new THREE.Mesh(geo, right); r.position.set(span, y, z); g.add(r);
+  const t = new THREE.Mesh(geo, tail); t.position.set(0, y + 0.9, 3.6); g.add(t);
+  g.userData.nav = [left, right, tail];
+}
 function buildPlayer(){
   const g = new THREE.Group();
   const body = new THREE.MeshStandardMaterial({ color: 0xe24b3b, roughness: 0.38, metalness: 0.22, side: THREE.DoubleSide });
@@ -1073,6 +1266,16 @@ function buildPlayer(){
   prop.add(hub);
   prop.position.z = -4.7;
   g.add(prop);
+  const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 8), dark);
+  spinner.rotation.x = Math.PI / 2;
+  spinner.position.set(0, 0, -4.95);
+  g.add(spinner);
+  attachGear(g, [
+    [0, -0.25, -2.15, 0.95, false],
+    [-1.15, 0.02, 0.25, 1.05, false],
+    [1.15, 0.02, 0.25, 1.05, false]
+  ]);
+  addNavLights(g, 6.6, 0.22, -0.2);
   g.scale.setScalar(PLANE_SCALE);
   g.userData.prop = prop;
   return g;
@@ -1239,22 +1442,12 @@ function buildDreamliner(){
     fan.position.set(s * 3.7, -0.72, 0.1);
     g.add(fan);
   }
-  // Landing gear (main + nose) — visible so the takeoff reads.
-  const gearM = new THREE.MeshStandardMaterial({ color: 0x2c3138, roughness: 0.6, metalness: 0.4 });
-  const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.3, 10);
-  wheelGeo.rotateZ(Math.PI / 2);
-  function wheel(x, y, z){ const w = new THREE.Mesh(wheelGeo, gearM); w.position.set(x, y, z); g.add(w); return w; }
-  const strutM = new THREE.MeshStandardMaterial({ color: 0x8a929a, roughness: 0.4, metalness: 0.6 });
-  function strut(x, y, z, h){ const s = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, h, 6), strutM); s.position.set(x, y, z); g.add(s); }
-  // Nose gear
-  strut(0, -1.05, -5.2, 1.0);
-  wheel(0, -1.55, -5.2);
-  // Main gear (twin bogies under the wings)
-  for (const s of [-1, 1]){
-    strut(s * 2.6, -1.05, 0.9, 1.0);
-    wheel(s * 2.6, -1.55, 0.5);
-    wheel(s * 2.6, -1.55, 1.3);
-  }
+  attachGear(g, [
+    [0, -0.35, -4.8, 1.15, false],
+    [-2.5, -0.15, 0.85, 1.25, true],
+    [2.5, -0.15, 0.85, 1.25, true]
+  ]);
+  addNavLights(g, 8.4, -0.05, 0.4);
   g.scale.setScalar(1.55);
   return g;
 }
@@ -1280,7 +1473,7 @@ const PLANES = {
     hasProp: true,
     airMin: 64, airMax: 132, airClampMin: 56, airClampMax: 150,
     rollBase: 30, rollMax: 48, rotateSpeed: 64, rotatePitch: 0.12,
-    blob: 7.5,
+    blob: 7.5, gear: 0,
   },
   dreamliner: {
     name: "DREAMLINER",
@@ -1294,7 +1487,7 @@ const PLANES = {
     hasProp: false,
     airMin: 70, airMax: 152, airClampMin: 60, airClampMax: 160,
     rollBase: 8, rollMax: 82, rotateSpeed: 62, rotatePitch: 0.13,
-    blob: 11,
+    blob: 11, gear: 1,
   }
 };
 let planeKey = "fighter";
@@ -1314,6 +1507,7 @@ function selectPlane(key){
   planeTips.nose.fromArray(P.nose);
   blob.scale.setScalar(P.blob / 7.5);
   syncPlane();
+  updateGearAnim(0);
   try { localStorage.setItem("skyfusion.plane", key); } catch (e) {}
 }
 function currentPlane(){ return PLANES[planeKey]; }
@@ -1411,6 +1605,7 @@ const cPts = new THREE.Points(cGeo, cMat);
 cPts.frustumCulled = false;
 cPts.renderOrder = 3;
 scene.add(cPts);
+const _tip = new THREE.Vector3();
 function updateContrail(dt){
   const gy = Math.max(terrainHeight(flight.pos.x, flight.pos.z), SEA);
   const alt = flight.pos.y - gy;
@@ -1423,8 +1618,9 @@ function updateContrail(dt){
     cEmit += dt * 46 * em;
     while (cEmit >= 1){
       cEmit -= 1;
-      const tip = (cHead & 1 ? planeTips.tipR : planeTips.tipL).clone();
-      plane.localToWorld(tip);
+      _tip.copy(cHead & 1 ? planeTips.tipR : planeTips.tipL);
+      plane.localToWorld(_tip);
+      const tip = _tip;
       const i = cHead; cHead = (cHead + 1) % MAXC;
       cPos[i * 3] = tip.x; cPos[i * 3 + 1] = tip.y; cPos[i * 3 + 2] = tip.z;
       cMax[i] = 1.6 + rnd() * 1.2; cLife[i] = cMax[i]; cLifeA[i] = 1.0;
@@ -1435,26 +1631,125 @@ function updateContrail(dt){
   cGeo.attributes.aLife.needsUpdate = true;
 }
 
-const flight = { pos: new THREE.Vector3(), yaw: -Math.PI / 2, pitch: 0.03, roll: 0, speed: 96, throttle: 0.66, landed: false };
+const flight = {
+  pos: new THREE.Vector3(), prev: new THREE.Vector3(),
+  yaw: -Math.PI / 2, pitch: 0.03, roll: 0, q: new THREE.Quaternion(),
+  speed: 96, throttle: 0.66, landed: false,
+  gear: 0, gearTarget: 0, gearHint: false,
+  aero: false, holdLoop: 0, maneuver: null
+};
 const qYaw = new THREE.Quaternion(), qPitch = new THREE.Quaternion(), qRoll = new THREE.Quaternion();
 const axY = new THREE.Vector3(0, 1, 0), axX = new THREE.Vector3(1, 0, 0), axZ = new THREE.Vector3(0, 0, 1);
 const fwd = new THREE.Vector3(), camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 const playerVel = new THREE.Vector3(), noseW = new THREE.Vector3(), aim = new THREE.Vector3();
+const _up = new THREE.Vector3(), _right = new THREE.Vector3(), _shotDir = new THREE.Vector3(), _zAxis = new THREE.Vector3(0, 0, 1);
 const state = {
   started: false, dead: false, score: 0, combo: 0, comboT: 0, got: 0, cam: 0,
-  hp: 100, invuln: 2.4, shots: 0, kills: 0, dogfights: true, traffic: true, waveIn: 72, wave: 0, hurt: 0, gun: 0, hold: false, paused: false
+  hp: 100, invuln: 2.4, shots: 0, kills: 0, dogfights: true, traffic: true, waveIn: 72, wave: 0, hurt: 0, gun: 0, hold: false, holdTraffic: false, paused: false,
+  minUp: 1, maxNose: 0, crashWhy: "", frame: 0
 };
 let camSnap = false;
 let respawnTimer = 0;
 
-function applyAttitude(obj, yaw, pitch, roll, pos){
+function composeQ(yaw, pitch, roll, out){
   qYaw.setFromAxisAngle(axY, yaw);
   qPitch.setFromAxisAngle(axX, pitch);
   qRoll.setFromAxisAngle(axZ, roll);
-  obj.quaternion.copy(qYaw).multiply(qPitch).multiply(qRoll);
+  out.copy(qYaw).multiply(qPitch).multiply(qRoll);
+}
+function applyAttitude(obj, yaw, pitch, roll, pos){
+  composeQ(yaw, pitch, roll, obj.quaternion);
   if (pos) obj.position.copy(pos);
 }
-function syncPlane(){ applyAttitude(plane, flight.yaw, flight.pitch, flight.roll, flight.pos); }
+function deriveAttitude(){
+  fwd.set(0, 0, -1).applyQuaternion(flight.q);
+  _up.set(0, 1, 0).applyQuaternion(flight.q);
+  _right.set(1, 0, 0).applyQuaternion(flight.q);
+  flight.yaw = Math.atan2(fwd.x, -fwd.z);
+  flight.pitch = Math.asin(clamp(fwd.y, -1, 1));
+  flight.roll = Math.atan2(_right.y, _up.y);
+  if (_up.y < state.minUp) state.minUp = _up.y;
+  if (fwd.y > state.maxNose) state.maxNose = fwd.y;
+}
+function writePlane(){
+  plane.quaternion.copy(flight.q);
+  plane.position.copy(flight.pos);
+}
+function syncPlane(){
+  composeQ(flight.yaw, flight.pitch, flight.roll, flight.q);
+  writePlane();
+  flight.prev.copy(flight.pos);
+}
+function integrateBody(pitchRate, rollRate, yawRate, dt){
+  qPitch.setFromAxisAngle(axX, pitchRate * dt);
+  flight.q.multiply(qPitch);
+  if (rollRate){
+    qRoll.setFromAxisAngle(axZ, rollRate * dt);
+    flight.q.multiply(qRoll);
+  }
+  if (yawRate){
+    qYaw.setFromAxisAngle(axY, yawRate * dt);
+    flight.q.premultiply(qYaw);
+  }
+  flight.q.normalize();
+}
+function updateGearAnim(dt){
+  if (flight.landed) flight.gearTarget = 1;
+  const step = Math.max(0, dt) * 0.9;
+  flight.gear += clamp(flight.gearTarget - flight.gear, -step, step);
+  const gear = plane.userData.gear;
+  if (gear){
+    const t = flight.gear;
+    gear.visible = t > 0.04;
+    const fold = (1 - t) * 1.5;
+    for (let i = 0; i < gear.children.length; i++){
+      const leg = gear.children[i];
+      leg.rotation.x = fold;
+      leg.position.y = leg.userData.baseY + (1 - t) * 0.45;
+    }
+  }
+  const nav = plane.userData.nav;
+  if (nav){
+    const blink = Math.sin(elapsedGlobal * 9) > 0;
+    nav[0].color.setHex(blink ? 0xff3355 : 0x4a1018);
+    nav[1].color.setHex(blink ? 0x39f59a : 0x0d3a22);
+  }
+}
+function toggleGear(){
+  if (!state.started || state.dead || state.paused) return;
+  if (flight.landed){ flight.gearTarget = 1; toast("GEAR DOWN"); return; }
+  flight.gearTarget = flight.gearTarget > 0.5 ? 0 : 1;
+  if (flight.gearTarget > 0.5) flight.gearHint = true;
+  toast(flight.gearTarget > 0.5 ? "GEAR DOWN · MORE DRAG" : "GEAR UP");
+}
+function startManeuver(type, dir){
+  if (!state.started || state.dead || state.paused || flight.landed) return;
+  if (flight.maneuver) return;
+  const sign = dir >= 0 ? 1 : -1;
+  if (type === "loop"){
+    if (!flight.aero) composeQ(flight.yaw, flight.pitch, 0, flight.q);
+    else { deriveAttitude(); composeQ(flight.yaw, flight.pitch, 0, flight.q); }
+  } else if (!flight.aero) composeQ(flight.yaw, flight.pitch, flight.roll, flight.q);
+  flight.aero = true;
+  flight.maneuver = { type, dir: sign, remain: Math.PI * 2, rate: type === "loop" ? 2.35 : 3.5 };
+  state.minUp = 1;
+  state.maxNose = 0;
+  toast(type === "loop" ? "LOOP" : "BARREL ROLL");
+}
+let lastTap = { dir: 0, t: 0 };
+function noteTap(dir){
+  const now = performance.now();
+  if (lastTap.dir === dir && now - lastTap.t < 340) startManeuver("roll", dir);
+  lastTap.dir = dir;
+  lastTap.t = now;
+}
+let lastPitch = { dir: 0, t: 0 };
+function notePitch(dir){
+  const now = performance.now();
+  if (lastPitch.dir === dir && now - lastPitch.t < 340) startManeuver("loop", dir);
+  lastPitch.dir = dir;
+  lastPitch.t = now;
+}
 function startPose(){
   const S = currentPlane().start;
   flight.pos.set(S.x, S.y, S.z);
@@ -1464,10 +1759,20 @@ function startPose(){
   flight.speed = S.speed;
   flight.throttle = S.throttle;
   flight.landed = S.landed;
+  flight.aero = false;
+  flight.maneuver = null;
+  flight.holdLoop = 0;
+  flight.gearTarget = S.gear ? 1 : 0;
+  flight.gear = flight.gearTarget;
+  flight.gearHint = false;
   state.hp = 100;
   state.invuln = 2.6;
   state.dead = false;
+  state.crashWhy = "";
+  state.minUp = 1;
+  state.maxNose = 0;
   syncPlane();
+  updateGearAnim(0);
 }
 function resetRings(){
   state.got = 0;
@@ -1478,7 +1783,10 @@ function removeEnemy(e, boom){
   e.alive = false;
   e.mesh.visible = false;
   e.bar.visible = false;
-  if (boom) explode(e.pos, e.type === "marauder" ? 1.8 : 1);
+  if (boom){
+    explode(e.pos, e.type === "marauder" ? 1.8 : 1);
+    spawnDebris(e.pos, e.type === "marauder" ? 7 : 5);
+  }
 }
 function resetFlight(full){
   clearTimeout(respawnTimer);
@@ -1488,6 +1796,7 @@ function resetFlight(full){
     resetRings();
     for (const e of enemies) removeEnemy(e, false);
     state.waveIn = 72; state.wave = 0;
+    for (const t of traffic) if (t.pos) reviveTraffic(t);
   }
   startPose();
   camSnap = true;
@@ -1507,7 +1816,15 @@ function pose(o = {}){
   if (o.speed != null) flight.speed = o.speed;
   if (o.throttle != null) flight.throttle = o.throttle;
   if (o.invuln != null) state.invuln = o.invuln;
-  flight.landed = false;
+  flight.landed = !!o.landed;
+  flight.aero = false;
+  flight.maneuver = null;
+  flight.holdLoop = 0;
+  state.dead = false;
+  state.crashWhy = "";
+  state.minUp = 1;
+  state.maxNose = 0;
+  document.body.classList.remove("dead");
   syncPlane();
   camSnap = true;
 }
@@ -1564,6 +1881,47 @@ const partMesh = new THREE.Points(partGeo, partMat);
 partMesh.frustumCulled = false;
 scene.add(partMesh);
 const particles = Array.from({ length: MAXP }, () => ({ life: 0, max: 1, vel: new THREE.Vector3(), pos: new THREE.Vector3() }));
+const DEBRIS_N = 12;
+const debrisGeo = new THREE.BoxGeometry(1.5, 0.7, 2.4);
+debrisGeo.userData.keep = true;
+const debrisMat = new THREE.MeshStandardMaterial({ color: 0xd2cdc2, roughness: 0.5, metalness: 0.28 });
+const debris = [];
+for (let i = 0; i < DEBRIS_N; i++){
+  const m = new THREE.Mesh(debrisGeo, debrisMat);
+  m.visible = false;
+  m.userData = { life: 0, vel: new THREE.Vector3(), spin: 0.8, spinSign: 1 };
+  scene.add(m);
+  debris.push(m);
+}
+function spawnDebris(pos, n){
+  let left = n | 0;
+  for (let i = 0; i < debris.length && left > 0; i++){
+    const d = debris[i];
+    if (d.userData.life > 0) continue;
+    d.visible = true;
+    d.position.copy(pos);
+    d.userData.life = 2.3;
+    d.userData.spin = 0.8 + Math.random() * 2.2;
+    d.userData.spinSign = Math.random() > 0.5 ? 1 : -1;
+    d.userData.vel.set((Math.random() - 0.5) * 38, Math.random() * 24 + 8, (Math.random() - 0.5) * 38);
+    d.scale.setScalar(0.55 + Math.random() * 0.7);
+    left--;
+  }
+}
+function updateDebris(dt){
+  for (let i = 0; i < debris.length; i++){
+    const d = debris[i];
+    if (d.userData.life <= 0) continue;
+    d.userData.life -= dt;
+    d.userData.vel.y -= dt * 24;
+    d.position.addScaledVector(d.userData.vel, dt);
+    d.rotateX(dt * d.userData.spin * d.userData.spinSign);
+    d.rotateZ(dt * 1.1 * d.userData.spinSign);
+    const floor = Math.max(terrainHeight(d.position.x, d.position.z), SEA);
+    if (d.position.y < floor) d.position.y = floor;
+    if (d.userData.life <= 0){ d.userData.life = 0; d.visible = false; }
+  }
+}
 function explode(pos, scale){
   let left = Math.round(26 * (scale || 1));
   for (const p of particles){
@@ -1592,8 +1950,10 @@ function launchShot(pool, origin, dir, speed, life, dmg){
   t.userData.life = life;
   t.userData.dmg = dmg || 7;
   t.userData.vel.copy(dir).multiplyScalar(speed);
-  const n = t.userData.vel.clone().normalize();
-  t.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+  _shotDir.copy(t.userData.vel);
+  if (_shotDir.lengthSq() > 0) _shotDir.normalize();
+  else _shotDir.set(0, 0, -1);
+  t.quaternion.setFromUnitVectors(_zAxis, _shotDir);
   return true;
 }
 function fireGun(){
@@ -1774,6 +2134,19 @@ function updateShots(dt){
             break;
           }
         }
+        if (s.userData.life > 0 && state.traffic){
+          for (const tr of traffic){
+            if (!tr.alive || tr.falling > 0) continue;
+            if (segDist(tr.pos.x, tr.pos.y, tr.pos.z, a.x, a.y, a.z, b.x, b.y, b.z) < 13){
+              tr.hp -= 34;
+              s.userData.life = 0;
+              s.visible = false;
+              explode(b, 0.45);
+              if (tr.hp <= 0) destroyTraffic(tr);
+              break;
+            }
+          }
+        }
       } else if (segDist(flight.pos.x, flight.pos.y, flight.pos.z, a.x, a.y, a.z, b.x, b.y, b.z) < 4.2){
         s.userData.life = 0;
         s.visible = false;
@@ -1813,6 +2186,7 @@ function updateShots(dt){
   for (let i = write; i < MAXP; i++){ partPos[i * 3 + 1] = -400; partCol[i * 3] = 0; partCol[i * 3 + 1] = 0; partCol[i * 3 + 2] = 0; }
   partGeo.attributes.position.needsUpdate = true;
   partGeo.attributes.color.needsUpdate = true;
+  updateDebris(dt);
 }
 function updatePips(){
   const w = window.innerWidth, h = window.innerHeight;
@@ -1859,7 +2233,10 @@ function makeTraffic(def, i){
     t: rnd() * Math.PI * 2,
     bob: rnd() * Math.PI * 2,
     bobAmp: 6 + rnd() * 8,
-    bank: 0
+    bank: 0,
+    hp: 102, maxHp: 102, alive: true, falling: 0, respawn: 0,
+    pos: new THREE.Vector3(), fallVel: new THREE.Vector3(),
+    spinDir: rnd() > 0.5 ? 1 : -1
   };
   scene.add(mesh);
   traffic.push(t);
@@ -1888,14 +2265,59 @@ function updateTrafficPose(t, dt){
   const targetBank = clamp(dyaw * 6, -0.4, 0.4);
   t.bank += (targetBank - t.bank) * Math.min(1, dt * 2.5);
   applyAttitude(t.mesh, yaw, 0, t.bank, trafficPos.set(x, y, z));
+  t.pos.set(x, y, z);
+}
+function destroyTraffic(t){
+  if (!t || !t.alive || t.falling > 0) return;
+  t.falling = 5.2;
+  t.fallVel.set((rnd() - 0.5) * 26, 8, (rnd() - 0.5) * 26);
+  state.kills++;
+  state.score += 200;
+  toast("+200 AIRLINER");
+  explode(t.pos, 1.35);
+  spawnDebris(t.pos, 6);
+}
+function updateFalling(t, dt){
+  t.falling -= dt;
+  t.fallVel.y -= 20 * dt;
+  t.pos.addScaledVector(t.fallVel, dt);
+  t.mesh.position.copy(t.pos);
+  t.mesh.rotateX(dt * 1.5 * t.spinDir);
+  t.mesh.rotateZ(dt * 0.85);
+  const ground = Math.max(terrainHeight(t.pos.x, t.pos.z), SEA) + 1.5;
+  if (t.pos.y <= ground || t.falling <= 0){
+    t.pos.y = Math.max(t.pos.y, ground);
+    explode(t.pos, 1.1);
+    spawnDebris(t.pos, 4);
+    t.mesh.visible = false;
+    t.falling = 0;
+    t.alive = false;
+    t.respawn = 22;
+  }
+}
+function reviveTraffic(t){
+  t.alive = true;
+  t.hp = t.maxHp;
+  t.falling = 0;
+  t.respawn = 0;
+  t.mesh.visible = !!state.traffic;
+  t.mesh.rotation.set(0, 0, 0);
+  updateTrafficPose(t, 0);
 }
 function updateTraffic(dt){
   if (!state.traffic) return;
-  for (const t of traffic) updateTrafficPose(t, dt);
+  for (const t of traffic){
+    if (t.falling > 0) updateFalling(t, dt);
+    else if (t.alive){ if (!state.holdTraffic) updateTrafficPose(t, dt); }
+    else if (t.respawn > 0){
+      t.respawn -= dt;
+      if (t.respawn <= 0) reviveTraffic(t);
+    }
+  }
 }
 function toggleTraffic(){
   state.traffic = !state.traffic;
-  for (const t of traffic) t.mesh.visible = state.traffic;
+  for (const t of traffic) t.mesh.visible = state.traffic && (t.alive || t.falling > 0);
   const b = $("trafficBtn");
   if (b){ b.textContent = state.traffic ? "Traffic: ON" : "Traffic: OFF"; b.style.borderColor = state.traffic ? "#8fe" : "#666"; }
   toast(state.traffic ? "AIR TRAFFIC ON" : "AIR TRAFFIC OFF");
@@ -1908,12 +2330,18 @@ function hurt(amount, why){
   playHit();
   if (state.hp <= 0) killPlayer(why);
 }
-function killPlayer(why){
+function killPlayer(why, title){
   if (state.dead) return;
   state.dead = true;
   state.hp = 0;
-  explode(flight.pos, 1.15);
-  $("crashWhy").textContent = why || "Respawning at Lindbergh Field.";
+  state.hurt = 0.75;
+  flight.maneuver = null;
+  state.crashWhy = why || "Respawning at Lindbergh Field.";
+  explode(flight.pos, 1.5);
+  spawnDebris(flight.pos, 8);
+  const head = $("crashTitle");
+  if (head) head.textContent = title || (why && /bandit/i.test(why) ? "HIT" : "CRASH");
+  $("crashWhy").textContent = state.crashWhy;
   document.body.classList.add("dead");
   clearTimeout(respawnTimer);
   respawnTimer = setTimeout(respawn, 1600);
@@ -2129,6 +2557,13 @@ addEventListener("keydown", (e) => {
     if (e.code === "KeyM"){ unlockAudio(); setMute(); }
     if (e.code === "KeyG") toggleDogs();
     if (e.code === "KeyH") toggleTraffic();
+    if (e.code === "KeyE") toggleGear();
+    if (e.code === "KeyL") startManeuver("loop", (keys.ArrowDown || keys.KeyS) ? -1 : 1);
+    if (e.code === "KeyB") startManeuver("roll", (keys.ArrowLeft || keys.KeyA) ? 1 : -1);
+    if (e.code === "KeyA" || e.code === "ArrowLeft") noteTap(1);
+    if (e.code === "KeyD" || e.code === "ArrowRight") noteTap(-1);
+    if (e.code === "KeyW" || e.code === "ArrowUp") notePitch(1);
+    if (e.code === "KeyS" || e.code === "ArrowDown") notePitch(-1);
     if (e.code === "KeyK") spawnEnemy(true);
     if (e.code === "KeyT") toggleDayNight();
     if (e.code === "KeyN") toggleAutoDay();
@@ -2241,6 +2676,20 @@ $("trafficBtn").addEventListener("click", () => { toggleTraffic(); });
 $("pauseBtn").addEventListener("click", () => { togglePause(); });
 $("resumeBtn").addEventListener("click", () => { togglePause(); });
 $("again").addEventListener("click", () => respawn());
+function bindAct(id, fn){
+  const el = $(id);
+  if (!el) return;
+  el.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    begin();
+    unlockAudio();
+    fn();
+  });
+}
+bindAct("gearBtn", toggleGear);
+bindAct("loopBtn", () => startManeuver("loop", 1));
+bindAct("rollBtn", () => startManeuver("roll", 1));
 
 /* ---------- simulation ---------- */
 function collect(r){
@@ -2259,37 +2708,15 @@ function collect(r){
     resetRings();
   }
 }
-function updateFlight(dt){
+function airTarget(){
   const P = currentPlane();
-  const up = keys.ShiftLeft || keys.ShiftRight || keys.Equal || keys.NumpadAdd;
-  const down = keys.ControlLeft || keys.ControlRight || keys.Minus || keys.NumpadSubtract;
-  let th = 0;
-  if (up) th += 1;
-  if (down) th -= 1;
-  if (th) flight.throttle = clamp(flight.throttle + th * dt * 0.48, 0.12, 1);
-  const input = readInput();
-  if (flight.landed){
-    flight.pitch = THREE.MathUtils.damp(flight.pitch, input.pitch > 0.15 ? input.pitch * 0.4 : 0, 4, dt);
-    flight.roll = THREE.MathUtils.damp(flight.roll, 0, 5, dt);
-    flight.yaw += -input.turn * 0.85 * dt;
-    flight.speed = THREE.MathUtils.damp(flight.speed, P.rollBase + flight.throttle * P.rollMax, 1.4, dt);
-    syncPlane();
-    fwd.set(0, 0, -1).applyQuaternion(plane.quaternion);
-    fwd.y = 0;
-    if (fwd.lengthSq() > 0) fwd.normalize();
-    flight.pos.addScaledVector(fwd, flight.speed * dt);
-    flight.pos.y = RUNWAY.y + 3.5;
-    playerVel.copy(fwd).multiplyScalar(flight.speed);
-    const still = Math.abs(flight.pos.x - RUNWAY.x) < RUNWAY.halfL + 10 && Math.abs(flight.pos.z - RUNWAY.z) < RUNWAY.halfW + 8;
-    if (!still) flight.landed = false;
-    else if (flight.speed > P.rotateSpeed && flight.pitch > P.rotatePitch){ flight.landed = false; toast("ROTATE"); }
-    syncPlane();
-    return;
-  }
-  const climb = Math.sin(Math.max(0, flight.pitch));
-  const dive = Math.sin(Math.min(0, flight.pitch));
-  const target = clamp(THREE.MathUtils.lerp(P.airMin, P.airMax, flight.throttle) - climb * 16 - dive * 10, P.airClampMin, P.airClampMax);
-  flight.speed = THREE.MathUtils.damp(flight.speed, target, 1.25, dt);
+  fwd.set(0, 0, -1).applyQuaternion(flight.q);
+  const climb = Math.max(0, fwd.y);
+  const dive = Math.min(0, fwd.y);
+  const gearDrag = flight.gear * (planeKey === "dreamliner" ? 22 : 16);
+  return clamp(THREE.MathUtils.lerp(P.airMin, P.airMax, flight.throttle) - climb * 16 - dive * 10 - gearDrag, P.airClampMin, P.airClampMax);
+}
+function stepCruise(input, dt){
   const heldP = Math.abs(input.pitch) > 0.08;
   const heldT = Math.abs(input.turn) > 0.08;
   flight.pitch = THREE.MathUtils.damp(flight.pitch, input.pitch * 0.72, heldP ? 4.6 : 2.8, dt);
@@ -2298,35 +2725,165 @@ function updateFlight(dt){
   flight.roll = THREE.MathUtils.damp(flight.roll, targetRoll, heldT ? 4.4 : 3.1, dt);
   flight.roll = clamp(flight.roll, -1.05, 1.05);
   flight.yaw += (-input.turn * 1.2 + flight.roll * 0.18) * dt;
-  syncPlane();
-  fwd.set(0, 0, -1).applyQuaternion(plane.quaternion);
+  composeQ(flight.yaw, flight.pitch, flight.roll, flight.q);
+  // A sustained full pull at the climb stop commits to a quaternion loop.
+  // Short taps still climb and auto-level, so normal flight stays put.
+  if (Math.abs(input.pitch) > 0.9 && Math.abs(flight.pitch) > 0.7){
+    flight.holdLoop += dt;
+    if (flight.holdLoop > 0.48){
+      flight.holdLoop = 0;
+      startManeuver("loop", input.pitch >= 0 ? 1 : -1);
+    }
+  } else if (Math.abs(input.pitch) < 0.45) flight.holdLoop = 0;
+}
+function stepAero(input, dt){
+  let pitchRate = input.pitch * 2.15;
+  let rollRate = -input.turn * 2.7;
+  let yawRate = -input.turn * 0.35;
+  fwd.set(0, 0, -1).applyQuaternion(flight.q);
+  _up.set(0, 1, 0).applyQuaternion(flight.q);
+  _right.set(1, 0, 0).applyQuaternion(flight.q);
+  const neutral = Math.abs(input.pitch) < 0.08 && Math.abs(input.turn) < 0.08;
+  if (neutral && _up.y > 0.9 && Math.abs(fwd.y) < 0.22){
+    flight.aero = false;
+    deriveAttitude();
+    flight.pitch = 0;
+    flight.roll = 0;
+    composeQ(flight.yaw, 0, 0, flight.q);
+    return;
+  }
+  if (neutral){
+    if (_up.y > 0.25) pitchRate += clamp(-fwd.y * 1.5, -1.15, 1.15);
+    else rollRate += _right.y > 0 ? -1.5 : 1.5;
+    yawRate = 0;
+  }
+  integrateBody(pitchRate, rollRate, yawRate, dt);
+  deriveAttitude();
+}
+function stepManeuver(dt){
+  const m = flight.maneuver;
+  const use = Math.min(m.rate * dt, m.remain);
+  const rate = use / Math.max(dt, 1e-4);
+  if (m.type === "loop") integrateBody(rate * m.dir, 0, 0, dt);
+  else integrateBody(0, rate * m.dir, 0, dt);
+  m.remain -= use;
+  deriveAttitude();
+  if (m.remain <= 1e-3){
+    flight.maneuver = null;
+    _up.set(0, 1, 0).applyQuaternion(flight.q);
+    fwd.set(0, 0, -1).applyQuaternion(flight.q);
+    if (_up.y > 0.82 && Math.abs(fwd.y) < 0.35){
+      flight.aero = false;
+      deriveAttitude();
+      flight.pitch = 0;
+      flight.roll = 0;
+      composeQ(flight.yaw, 0, 0, flight.q);
+    }
+  }
+}
+function updateFlight(dt){
+  const P = currentPlane();
+  flight.prev.copy(flight.pos);
+  updateGearAnim(dt);
+  const up = keys.ShiftLeft || keys.ShiftRight || keys.Equal || keys.NumpadAdd;
+  const down = keys.ControlLeft || keys.ControlRight || keys.Minus || keys.NumpadSubtract;
+  let th = 0;
+  if (up) th += 1;
+  if (down) th -= 1;
+  if (th) flight.throttle = clamp(flight.throttle + th * dt * 0.48, 0.12, 1);
+  const input = readInput();
+  if (flight.landed){
+    flight.aero = false;
+    flight.maneuver = null;
+    flight.pitch = THREE.MathUtils.damp(flight.pitch, input.pitch > 0.15 ? input.pitch * 0.4 : 0, 4, dt);
+    flight.roll = THREE.MathUtils.damp(flight.roll, 0, 5, dt);
+    flight.yaw += -input.turn * 0.85 * dt;
+    flight.speed = THREE.MathUtils.damp(flight.speed, P.rollBase + flight.throttle * P.rollMax, 1.4, dt);
+    composeQ(flight.yaw, flight.pitch, flight.roll, flight.q);
+    writePlane();
+    fwd.set(0, 0, -1).applyQuaternion(flight.q);
+    fwd.y = 0;
+    if (fwd.lengthSq() > 0) fwd.normalize();
+    flight.pos.addScaledVector(fwd, flight.speed * dt);
+    flight.pos.y = RUNWAY.y + 3.5;
+    playerVel.copy(fwd).multiplyScalar(flight.speed);
+    const still = Math.abs(flight.pos.x - RUNWAY.x) < RUNWAY.halfL + 10 && Math.abs(flight.pos.z - RUNWAY.z) < RUNWAY.halfW + 8;
+    if (!still) flight.landed = false;
+    else if (flight.speed > P.rotateSpeed && flight.pitch > P.rotatePitch){ flight.landed = false; flight.gearHint = false; toast("ROTATE"); }
+    writePlane();
+    return;
+  }
+  if (flight.maneuver) stepManeuver(dt);
+  else if (flight.aero) stepAero(input, dt);
+  else {
+    stepCruise(input, dt);
+    if (flight.aero) stepAero(input, dt);
+  }
+  flight.speed = THREE.MathUtils.damp(flight.speed, airTarget(), 1.25, dt);
+  fwd.set(0, 0, -1).applyQuaternion(flight.q);
   playerVel.copy(fwd).multiplyScalar(flight.speed);
   flight.pos.addScaledVector(playerVel, dt);
-  syncPlane();
+  writePlane();
 
   const ground = terrainHeight(flight.pos.x, flight.pos.z);
   const overWater = !isLand(flight.pos.x, flight.pos.z);
   const surface = overWater ? SEA : ground;
   const onRunway = Math.abs(flight.pos.x - RUNWAY.x) < RUNWAY.halfL && Math.abs(flight.pos.z - RUNWAY.z) < RUNWAY.halfW;
-  if (onRunway && flight.pos.y < RUNWAY.y + 10 && flight.pitch < 0.2 && Math.abs(flight.roll) < 0.4 && flight.speed < 80 && fwd.y < 12){
-    flight.landed = true;
-    flight.pos.y = RUNWAY.y + 3.5;
-    flight.pitch = 0;
-    flight.roll = 0;
-    toast("TOUCHDOWN");
-    playThump();
-    syncPlane();
+  const gearDown = flight.gear > 0.65;
+  const settling = playerVel.y < -4 || flight.speed < P.rotateSpeed * 0.82;
+  const low = flight.pos.y < RUNWAY.y + (gearDown ? 7.4 : 5.4);
+  if (onRunway && low && settling){
+    if (!gearDown){
+      killPlayer("Gear up. The belly took the runway.", "CRASH");
+      return;
+    }
+    const lined = Math.abs(fwd.x) > 0.7 && Math.abs(flight.roll) < 0.55 && Math.abs(flight.pitch) < 0.45;
+    const gentle = playerVel.y > -32 && flight.speed < 96;
+    if (lined && gentle){
+      flight.landed = true;
+      flight.aero = false;
+      flight.maneuver = null;
+      flight.gearHint = false;
+      flight.pos.y = RUNWAY.y + 3.5;
+      flight.pitch = 0;
+      flight.roll = 0;
+      composeQ(flight.yaw, 0, 0, flight.q);
+      writePlane();
+      state.score += 150;
+      toast("NICE LANDING  +150");
+      playThump();
+      return;
+    }
+    killPlayer("Hard landing — too fast, too steep, or crooked.", "CRASH");
     return;
   }
   if (flight.pos.y < surface + (overWater ? 2.4 : 6)){
     const diving = flight.pitch < -0.5 && playerVel.y < -22;
-    if (diving && state.invuln <= 0) killPlayer(overWater ? "The Pacific won that one." : "That hillside is solid.");
-    else {
-      flight.pos.y = surface + (overWater ? 2.4 : 6);
-      if (flight.pitch < 0) flight.pitch *= 0.35;
+    if (diving && state.invuln <= 0){
+      killPlayer(overWater ? "The Pacific won that one." : "That hillside is solid.", "CRASH");
+      return;
     }
+    flight.pos.y = surface + (overWater ? 2.4 : 6);
+    if (flight.aero || flight.maneuver){
+      if (fwd.y < 0) integrateBody(1.1, 0, 0, dt);
+    } else if (flight.pitch < 0){
+      flight.pitch *= 0.35;
+      composeQ(flight.yaw, flight.pitch, flight.roll, flight.q);
+    }
+    writePlane();
   }
   if (flight.pos.y > 860) flight.pos.y = 860;
+  if (!flight.gearHint && flight.gear > 0.65){
+    const agl = flight.pos.y - Math.max(ground, SEA);
+    if (agl > 55){ flight.gearHint = true; toast("GEAR STILL DOWN"); }
+  }
+  if (state.invuln <= 0){
+    const hit = sceneryHit(flight.prev.x, flight.prev.y, flight.prev.z, flight.pos.x, flight.pos.y, flight.pos.z, 2.3);
+    if (hit){
+      killPlayer(CRASH_WHY[hit.tag] || "That was solid.", "CRASH");
+      return;
+    }
+  }
   for (const r of rings){
     if (r.collected) continue;
     const dx = flight.pos.x - r.g.position.x, dy = flight.pos.y - r.g.position.y, dz = flight.pos.z - r.g.position.z;
@@ -2334,9 +2891,27 @@ function updateFlight(dt){
   }
   for (const e of enemies){
     if (!e.alive) continue;
-    if (Math.hypot(e.pos.x - flight.pos.x, e.pos.y - flight.pos.y, e.pos.z - flight.pos.z) < 8){
-      hurt(12, "You and a bandit tried to share the sky.");
-      e.pos.addScaledVector(fwd, -12);
+    if (Math.hypot(e.pos.x - flight.pos.x, e.pos.y - flight.pos.y, e.pos.z - flight.pos.z) < 9){
+      if (state.invuln > 0) e.pos.addScaledVector(fwd, -16);
+      else {
+        explode(e.pos, 1.2);
+        spawnDebris(e.pos, 6);
+        removeEnemy(e, false);
+        killPlayer("Mid-air collision.", "CRASH");
+        return;
+      }
+    }
+  }
+  if (state.traffic){
+    for (const t of traffic){
+      if (!t.alive && !(t.falling > 0)) continue;
+      const rad = t.falling > 0 ? 10 : 14;
+      if (Math.hypot(t.pos.x - flight.pos.x, t.pos.y - flight.pos.y, t.pos.z - flight.pos.z) < rad){
+        if (state.invuln > 0) continue;
+        if (t.alive && !(t.falling > 0)) destroyTraffic(t);
+        killPlayer("Mid-air collision.", "CRASH");
+        return;
+      }
     }
   }
 }
@@ -2360,9 +2935,12 @@ function updateCamera(dt, elapsed){
   if (camPos.y < floorY) camPos.y = floorY;
   if (camSnap){ camera.position.copy(camPos); camSnap = false; }
   else camera.position.lerp(camPos, 1 - Math.exp(-dt * 4.4));
-  camera.up.set(0, 1, 0);
+  _up.set(0, 1, 0).applyQuaternion(plane.quaternion);
+  const aeroCam = !state.dead && (!!flight.maneuver || flight.aero) && _up.y < 0.94;
+  if (aeroCam) camera.up.copy(_up);
+  else camera.up.set(0, 1, 0);
   camera.lookAt(camLook);
-  if (state.cam === 0) camera.rotateZ(flight.roll * 0.28);
+  if (!aeroCam && state.cam === 0) camera.rotateZ(flight.roll * 0.28);
   camera.fov = THREE.MathUtils.damp(camera.fov, 64 + flight.speed * 0.035, 4, dt);
   camera.updateProjectionMatrix();
 }
@@ -2395,13 +2973,24 @@ function updateHUD(){
   $("rings").textContent = `${state.got % rings.length} / ${rings.length} RINGS`;
   const near = nearestRing();
   $("next").textContent = near.gate ? `NEXT  ${near.gate.name}  ·  ${Math.round(near.best)} M` : "LAP RESET";
-  const nBandit = enemies.filter((e) => e.alive).length;
+  let nBandit = 0;
+  for (let i = 0; i < enemies.length; i++) if (enemies[i].alive) nBandit++;
   if (!state.dogfights && nBandit === 0) $("bandit").textContent = "DOGFIGHTS OFF";
   else if (nBandit > 0) $("bandit").textContent = `BANDITS ${nBandit}`;
   else {
     const s = Math.max(0, Math.ceil(state.waveIn));
     $("bandit").textContent = `BANDITS IN ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   }
+  const kEl = $("kills");
+  if (kEl) kEl.textContent = state.kills + (state.kills === 1 ? " KILL" : " KILLS");
+  const gEl = $("gearRead");
+  if (gEl){
+    const moving = Math.abs(flight.gear - flight.gearTarget) > 0.08;
+    gEl.textContent = moving ? "GEAR…" : flight.gear > 0.65 ? "GEAR DOWN" : "GEAR UP";
+    gEl.classList.toggle("up", flight.gear <= 0.65);
+  }
+  const gBtn = $("gearBtn");
+  if (gBtn) gBtn.textContent = flight.gearTarget > 0.5 ? "GEAR DN" : "GEAR UP";
   $("hdg").textContent = String(Math.round(headingDeg())).padStart(3, "0") + "°";
   $("hzArt").style.transform = `rotate(${-flight.roll * 180 / Math.PI}deg) translateY(${flight.pitch * 42}px)`;
   $("hurt").style.opacity = String(clamp(state.hurt / 0.4, 0, 1));
@@ -2421,6 +3010,15 @@ function updateHUD(){
   api.dogfight = state.dogfights;
   api.traffic = state.traffic;
   api.landed = flight.landed;
+  api.gear = flight.gear;
+  api.gearDown = flight.gearTarget > 0.5;
+  api.aero = flight.aero;
+  api.maneuver = flight.maneuver ? flight.maneuver.type : "";
+  api.minUp = state.minUp;
+  api.maxNose = state.maxNose;
+  api.crashWhy = state.crashWhy;
+  api.frame = state.frame;
+  api.solids = solids.length;
 }
 const api = {
   ready: false,
@@ -2436,7 +3034,23 @@ const api = {
   selectPlane: (k) => { if (PLANES[k]) { selectPlane(k); refreshPlanePicker(); } },
   cyclePlane,
   reset(){ resetFlight(true); },
-  _drive(pitch, turn, throttle){ testDrive.pitch = pitch; testDrive.turn = turn; if (throttle != null) flight.throttle = clamp(throttle, 0.12, 1); }
+  _drive(pitch, turn, throttle){ testDrive.pitch = pitch; testDrive.turn = turn; if (throttle != null) flight.throttle = clamp(throttle, 0.12, 1); },
+  setKey(code, down){ keys[code] = !!down; },
+  toggleGear, startManeuver,
+  loop(){ startManeuver("loop", 1); },
+  barrel(){ startManeuver("roll", 1); },
+  setGear(v){ flight.gearTarget = v ? 1 : 0; flight.gear = flight.gearTarget; updateGearAnim(0); },
+  holdTraffic(v){ state.holdTraffic = v !== false; },
+  trafficAt(i){
+    const t = traffic[i];
+    if (!t) return null;
+    return { x: t.pos.x, y: t.pos.y, z: t.pos.z, hp: t.hp, alive: t.alive, falling: t.falling > 0 };
+  },
+  step(n, dt){
+    const count = n == null ? 1 : n | 0;
+    const h = dt == null ? 1 / 60 : dt;
+    for (let i = 0; i < count; i++) stepSim(h);
+  }
 };
 window.__SKY = api;
 
@@ -2460,10 +3074,8 @@ for (let i = 0; i < TRAFFIC_ROUTES.length; i++) makeTraffic(TRAFFIC_ROUTES[i], i
 const clock = new THREE.Clock();
 let elapsed = 0;
 let fpsT = 0, fpsN = 0, dropped = false;
-function frame(){
-  requestAnimationFrame(frame);
-  const dt = Math.min(0.05, clock.getDelta());
-  if (state.paused){ renderer.render(scene, camera); return; }
+function stepSim(dt){
+  state.frame++;
   elapsed += dt;
   if (state.started && !state.dead){
     updateFlight(dt);
@@ -2483,9 +3095,9 @@ function frame(){
   } else if (!state.dead) syncPlane();
   if (state.dead){
     flight.pos.y -= dt * 16;
-    flight.roll += dt * 1.4;
-    flight.pitch = THREE.MathUtils.damp(flight.pitch, -0.4, 1, dt);
-    syncPlane();
+    integrateBody(0.35, 1.5, 0, dt);
+    writePlane();
+    deriveAttitude();
   }
   updateShots(dt);
   if (state.hurt > 0) state.hurt -= dt;
@@ -2531,6 +3143,12 @@ function frame(){
       }
     }
   }
+}
+function frame(){
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, clock.getDelta());
+  if (state.paused){ renderer.render(scene, camera); return; }
+  stepSim(dt);
   renderer.render(scene, camera);
 }
 frame();
