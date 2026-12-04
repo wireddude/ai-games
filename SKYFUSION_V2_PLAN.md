@@ -19,14 +19,14 @@ Check items off as they ship. Verify JS edits with: extract the `<script type="m
 - [x] #13 Contrail `gl_PointSize` clamped to 240 to avoid fill-rate spikes on close emission.
 - Status: node --check passed. Browser test checklist below.
 
-## Chunk 2 — cheap perf & camera  ⬜ TODO (session 2)
-- [ ] #2 `updateHUD()` writes DOM every frame → cache last values per field, write only on change;
-      compute `headingDeg()` once per frame and reuse for `api`.
-- [ ] #4 Auto-downgrade fires once (`dropped` flag) → rolling FPS average, re-arm after each
-      downgrade (re-evaluate every ~5 s).
-- [ ] #5 Camera near/far 0.28/9000 → 0.5/6500 (fog hides past 3400 anyway).
-- Notes: all small, single-file edits; low regression risk. Test: HUD still updates live, quality
-  downgrade still triggers on a slow device, no z-fighting on buildings/runway.
+## Chunk 2 — cheap perf & camera  ✅ DONE (session 2)
+- [x] #2 `updateHUD()` DOM write caching via `setTxt`/`setStyle` helpers (value cached on the
+      element as `._v` / `._prop`); `headingDeg()` computed once per frame, reused for `api.heading`.
+      Hurt-flash opacity quantized to 1/50 so it caches well.
+- [x] #4 Auto-downgrade: `dropped` flag replaced with `dropCheckAt` timestamp; re-arms 6 s after
+      each downgrade so slow devices can step down further.
+- [x] #5 Camera near/far → 0.5 / 6500.
+- Status: node --check passed. Browser test checklist below.
 
 ## Chunk 3 — heavy perf  ⬜ TODO (session 3, the big one)
 - [ ] #1 `terrainHeight()` hot path → bake a startup grid (e.g. 256×256 over the 5400×5400 world,

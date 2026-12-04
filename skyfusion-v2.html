@@ -363,7 +363,8 @@ canvas.style.cssText = "position:fixed;inset:0;z-index:0;width:100%;height:100%;
 document.body.prepend(canvas);
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xd7e8f6, 520, 3400);
-const camera = new THREE.PerspectiveCamera(66, 1, 0.28, 9000);
+// Fog hides everything past 3400, so a tight frustum is safe and saves depth precision.
+const camera = new THREE.PerspectiveCamera(66, 1, 0.5, 6500);
 const hemi = new THREE.HemisphereLight(0xd7ecff, 0x8d7c58, 0.88);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff3df, 1.55);
@@ -2975,41 +2976,43 @@ function nearestRing(){
   }
   return { best, gate };
 }
+// DOM write caching: skip textContent/style writes when the value didn't change.
+function setTxt(el, v){ if (el && el._v !== v){ el._v = v; el.textContent = v; } }
+function setStyle(el, prop, v){ if (el && el["_" + prop] !== v){ el["_" + prop] = v; el.style[prop] = v; } }
 function updateHUD(){
-  $("spd").textContent = String(Math.round(flight.speed * 1.62));
-  $("alt").textContent = String(Math.max(0, Math.round(flight.pos.y * 3.281)));
+  setTxt($("spd"), String(Math.round(flight.speed * 1.62)));
+  setTxt($("alt"), String(Math.max(0, Math.round(flight.pos.y * 3.281))));
   const pct = Math.round(flight.throttle * 100);
-  $("thr").textContent = String(pct);
-  $("thrFill").style.width = pct + "%";
-  $("sliderFill").style.height = pct + "%";
+  setTxt($("thr"), String(pct));
+  setStyle($("thrFill"), "width", pct + "%");
+  setStyle($("sliderFill"), "height", pct + "%");
   const hp = Math.round(state.hp);
-  $("hpNum").textContent = String(hp);
-  $("hpFill").style.width = hp + "%";
-  $("score").textContent = String(state.score);
-  $("rings").textContent = `${state.got % rings.length} / ${rings.length} RINGS`;
+  setTxt($("hpNum"), String(hp));
+  setStyle($("hpFill"), "width", hp + "%");
+  setTxt($("score"), String(state.score));
+  setTxt($("rings"), `${state.got % rings.length} / ${rings.length} RINGS`);
   const near = nearestRing();
-  $("next").textContent = near.gate ? `NEXT  ${near.gate.name}  ·  ${Math.round(near.best)} M` : "LAP RESET";
+  setTxt($("next"), near.gate ? `NEXT  ${near.gate.name}  ·  ${Math.round(near.best)} M` : "LAP RESET");
   let nBandit = 0;
   for (let i = 0; i < enemies.length; i++) if (enemies[i].alive) nBandit++;
-  if (!state.dogfights && nBandit === 0) $("bandit").textContent = "DOGFIGHTS OFF";
-  else if (nBandit > 0) $("bandit").textContent = `BANDITS ${nBandit}`;
+  if (!state.dogfights && nBandit === 0) setTxt($("bandit"), "DOGFIGHTS OFF");
+  else if (nBandit > 0) setTxt($("bandit"), `BANDITS ${nBandit}`);
   else {
     const s = Math.max(0, Math.ceil(state.waveIn));
-    $("bandit").textContent = `BANDITS IN ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    setTxt($("bandit"), `BANDITS IN ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
   }
-  const kEl = $("kills");
-  if (kEl) kEl.textContent = state.kills + (state.kills === 1 ? " KILL" : " KILLS");
+  setTxt($("kills"), state.kills + (state.kills === 1 ? " KILL" : " KILLS"));
   const gEl = $("gearRead");
   if (gEl){
     const moving = Math.abs(flight.gear - flight.gearTarget) > 0.08;
-    gEl.textContent = moving ? "GEAR…" : flight.gear > 0.65 ? "GEAR DOWN" : "GEAR UP";
+    setTxt(gEl, moving ? "GEAR…" : flight.gear > 0.65 ? "GEAR DOWN" : "GEAR UP");
     gEl.classList.toggle("up", flight.gear <= 0.65);
   }
-  const gBtn = $("gearBtn");
-  if (gBtn) gBtn.textContent = flight.gearTarget > 0.5 ? "GEAR DN" : "GEAR UP";
-  $("hdg").textContent = String(Math.round(headingDeg())).padStart(3, "0") + "°";
-  $("hzArt").style.transform = `rotate(${-flight.roll * 180 / Math.PI}deg) translateY(${flight.pitch * 42}px)`;
-  $("hurt").style.opacity = String(clamp(state.hurt / 0.4, 0, 1));
+  setTxt($("gearBtn"), flight.gearTarget > 0.5 ? "GEAR DN" : "GEAR UP");
+  const hdg = headingDeg();
+  setTxt($("hdg"), String(Math.round(hdg)).padStart(3, "0") + "°");
+  setStyle($("hzArt"), "transform", `rotate(${-flight.roll * 180 / Math.PI}deg) translateY(${flight.pitch * 42}px)`);
+  setStyle($("hurt"), "opacity", String(Math.round(clamp(state.hurt / 0.4, 0, 1) * 50) / 50));
   const api = window.__SKY;
   api.started = state.started;
   api.crashed = state.dead;
@@ -3018,7 +3021,7 @@ function updateHUD(){
   api.x = flight.pos.x; api.y = flight.pos.y; api.z = flight.pos.z;
   api.yaw = flight.yaw; api.pitch = flight.pitch; api.roll = flight.roll;
   api.throttle = flight.throttle; api.speed = flight.speed;
-  api.heading = headingDeg();
+  api.heading = hdg;
   api.enemies = nBandit;
   api.shots = state.shots;
   api.kills = state.kills;
@@ -3089,7 +3092,7 @@ for (let i = 0; i < TRAFFIC_ROUTES.length; i++) makeTraffic(TRAFFIC_ROUTES[i], i
 
 const clock = new THREE.Clock();
 let elapsed = 0;
-let fpsT = 0, fpsN = 0, dropped = false;
+let fpsT = 0, fpsN = 0, dropCheckAt = 5;
 function stepSim(dt){
   state.frame++;
   elapsed += dt;
@@ -3147,15 +3150,15 @@ function stepSim(dt){
   updatePips();
   updateHUD();
   updateAudio();
-  if (!qualityLock && !dropped && elapsed > 5){
+  if (!qualityLock && elapsed > dropCheckAt){
     fpsT += dt; fpsN++;
     if (fpsT >= 2.2){
       const fps = fpsN / fpsT;
       fpsT = 0; fpsN = 0;
       if (fps < 40 && quality !== "low"){
-        dropped = true;
         setQuality(quality === "high" ? "med" : "low", false);
         toast("QUALITY " + quality.toUpperCase());
+        dropCheckAt = elapsed + 6; // re-arm: allow another downgrade after a breather
       }
     }
   }
