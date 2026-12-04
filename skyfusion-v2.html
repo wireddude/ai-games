@@ -174,6 +174,7 @@
     </div>
   </div>
   <div id="hint" class="hud">WASD / ARROWS FLY · E GEAR · L / DOUBLE-TAP W LOOP · B / DOUBLE-TAP A·D ROLL · SPACE FIRES · Q PLANE · G BANDITS · P PAUSE</div>
+  <div id="buildTag" style="position:fixed;left:8px;bottom:6px;z-index:5;pointer-events:none;font:9px/1 monospace;color:rgba(255,255,255,0.38);text-shadow:0 1px 2px rgba(0,0,0,0.5)"></div>
   <div id="reticle" class="hud"></div>
   <div id="toast" class="hud"></div>
   <div id="pips"></div>
@@ -223,6 +224,9 @@
 </script>
 <script type="module">
 import * as THREE from "three";
+// Build stamp: short hash of the last feature commit, shown tiny in the corner so it's
+// obvious whether the deployed page is current. Updated by ./stamp.sh on each check-in.
+const BUILD = "PENDING";
 
 const coarse = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
 const SEA = 0.45;
@@ -820,10 +824,10 @@ function buildOcean(){
       uniform float t;
       varying vec3 vWorld;
       float wave(vec2 p){
-        return sin(p.x * 0.016 + t * 0.85) * 1.25
-             + cos(p.y * 0.013 - t * 0.6) * 0.85
-             + sin((p.x + p.y) * 0.008 + t * 0.4) * 0.5
-             + sin(p.x * 0.024 - p.y * 0.019 + t * 1.35) * 0.25;
+        return sin(p.x * 0.016 + t * 0.85) * 2.1
+             + cos(p.y * 0.013 - t * 0.6) * 1.5
+             + sin((p.x + p.y) * 0.008 + t * 0.4) * 0.9
+             + sin(p.x * 0.024 - p.y * 0.019 + t * 1.35) * 0.45;
       }
       void main(){
         vec4 wp = modelMatrix * vec4(position, 1.0);
@@ -844,15 +848,15 @@ function buildOcean(){
         float s1 = sin(a1), c1 = cos(a1), s2 = sin(a2), c2 = cos(a2);
         float s3 = sin(a3), c3 = cos(a3), s4 = sin(a4), c4 = cos(a4);
         // Analytic derivatives of the same wave sum (no finite differences).
-        float dhdx = 1.25 * 0.016 * c1 + 0.5 * 0.008 * c3 + 0.25 * 0.024 * c4;
-        float dhdz = -0.85 * 0.013 * s2 + 0.5 * 0.008 * c3 - 0.25 * 0.019 * c4;
+        float dhdx = 2.1 * 0.016 * c1 + 0.9 * 0.008 * c3 + 0.45 * 0.024 * c4;
+        float dhdz = -1.5 * 0.013 * s2 + 0.9 * 0.008 * c3 - 0.45 * 0.019 * c4;
         // High-frequency ripple detail so the surface reads as water even where the
         // tessellation is too coarse to displace.
         dhdx += sin(p.x * 0.11 + t * 2.2) * 0.045 + sin((p.x + p.y) * 0.07 - t * 1.4) * 0.03;
         dhdz += sin(p.y * 0.13 - t * 1.7) * 0.045 + sin((p.x + p.y) * 0.07 - t * 1.4) * 0.03;
         vec3 N = normalize(vec3(-dhdx, 1.0, -dhdz));
         // Whitecap foam on wave crests.
-        float crest = smoothstep(1.15, 1.85, s1 * 1.25 + c2 * 0.85 + s3 * 0.5 + s4 * 0.25);
+        float crest = smoothstep(1.9, 3.1, s1 * 2.1 + c2 * 1.5 + s3 * 0.9 + s4 * 0.45);
         vec3 V = normalize(camPos - vWorld);
         vec3 L = normalize(sunDir);
         vec3 H = normalize(L + V);
@@ -865,7 +869,7 @@ function buildOcean(){
         float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0);
         col += mix(vec3(1.0, 0.96, 0.88), vec3(0.5, 0.62, 0.95), night) * spec * (0.32 * (1.0 - night * 0.55));
         col = mix(col, mix(vec3(0.75, 0.9, 0.95), vec3(0.2, 0.28, 0.42), night), fres * 0.22);
-        col = mix(col, vec3(0.9, 0.95, 0.97) * (1.0 - night * 0.35), crest * 0.55);
+        col = mix(col, vec3(0.92, 0.96, 0.99) * (1.0 - night * 0.35), crest * 0.7);
         col *= 1.0 - night * 0.4;
         gl_FragColor = vec4(col, 1.0);
       }`
@@ -3500,6 +3504,7 @@ for (const s of playerShots) s.userData.noCast = true;
 for (const s of enemyShots) s.userData.noCast = true;
 enableShadows(scene); // re-run so the flags above take effect
 bakeEnv();
+document.getElementById("buildTag").textContent = "build " + BUILD;
 frame();
 api.ready = true;
 </script>
