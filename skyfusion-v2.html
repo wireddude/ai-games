@@ -1553,10 +1553,8 @@ function buildDreamliner(){
 // The flyable aircraft. `plane` is swapped when you pick a different one.
 let plane = buildPlayer();
 scene.add(plane);
-const blob = new THREE.Mesh(new THREE.CircleGeometry(7.5, 24), new THREE.MeshBasicMaterial({ color: 0x061018, transparent: true, opacity: 0.3, depthWrite: false }));
-blob.rotation.x = -Math.PI / 2;
-blob.renderOrder = 2;
-scene.add(blob);
+// (The old fake circular blob shadow was removed in chunk 6 — real shadow-map shadows now
+// give the plane its proper aircraft-shaped shadow, and the blob was doubling it.)
 
 /* ---------- aircraft selection ---------- */
 // Per-aircraft data. Offsets (tipL/tipR/nose) are in the mesh's local, pre-scale
@@ -1609,7 +1607,6 @@ function selectPlane(key){
   planeTips.tipL.fromArray(P.tipL);
   planeTips.tipR.fromArray(P.tipR);
   planeTips.nose.fromArray(P.nose);
-  blob.scale.setScalar(P.blob / 7.5);
   syncPlane();
   updateGearAnim(0);
   try { localStorage.setItem("skyfusion.plane", key); } catch (e) {}
@@ -3231,11 +3228,6 @@ function stepSim(dt){
   }
   if (airportBeacon) airportBeacon.material.color.setHex(Math.sin(elapsed * 5) > 0 ? 0xff4d3a : 0x4a100c);
   if (windsock) windsock.rotation.y = Math.sin(elapsed * 0.8) * 0.35;
-  const gy = Math.max(terrainHeight(flight.pos.x, flight.pos.z), SEA);
-  blob.position.set(flight.pos.x, gy + 0.7, flight.pos.z);
-  const alt = Math.max(0, flight.pos.y - gy);
-  blob.scale.setScalar(clamp(1 + alt / 90, 0.8, 2.6));
-  blob.material.opacity = clamp(0.34 - alt / 520, 0.06, 0.34);
   plane.visible = !(state.cam === 1 && !state.dead);
   updateCamera(dt, elapsed);
   updatePips();
@@ -3262,7 +3254,6 @@ function frame(){
   renderer.render(scene, camera);
 }
 enableShadows(scene);
-blob.userData.noCast = blob.userData.noReceive = true;
 for (const s of playerShots) s.userData.noCast = true;
 for (const s of enemyShots) s.userData.noCast = true;
 enableShadows(scene); // re-run so the flags above take effect
