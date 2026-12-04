@@ -75,6 +75,24 @@ Check items off as they ship. Verify JS edits with: extract the `<script type="m
 - Status: node --check passed. Browser test: hangars solid (crash message works), waves read
       bigger with whitecaps, approach/PAPI lights glow at night, taxiway lines visible.
 
+### Chunk 9 — building realism  ✅ DONE (session 7)
+- [x] New `facadeTextureSet()`: 256×512 canvas window grids (frames, mullions, sills, brick
+      courses) PLUS a matching Sobel-derived normal map from the same heightfield, so windows
+      read as recessed glass instead of flat print. Three sets baked: curtain wall, brick, stone.
+- [x] Facade palette: glassMat (blue), tealMat, silverMat, brickMat, stoneMat — all in
+      FACADE_MATS so day/night emissive animation covers every variant. Heroes assigned
+      deterministically; low-rises pick from all six.
+- [x] Signature silhouettes: hero #1 tapered (30% setback to top), hero #3 twisted (0.55 rad).
+      `taperedBox()` keeps per-face UVs so textures still map cleanly; BUILDINGS entries carry
+      `topScale` so rooftop furniture/crowns sit on the narrowed top.
+- [x] Stone podium bases (h > 50) ground the towers and hide terrain intersection.
+- [x] Blinking red obstruction beacons on towers h > 80 (BLINKERS, animated in stepSim).
+- [x] extraSkyline instanced mesh gets per-instance HSL tints (setColorAt) — no more flat blue wash.
+- [x] Water (deferred per user): one broad sun-glitter specular lobe added (pow 7, 0.07).
+- Status: node --check passed. Browser test: windows show depth/frames in sun, towers vary in
+      color and silhouette, podiums at tower bases, red beacons blink at night, skyline has tint
+      variety, no console errors, FPS unchanged.
+
 ### Chunk 8 (optional) — aircraft & polish  ⬜ TODO
 - [ ] #8 Fuselage lathe segments up, nacelle detail, wingtip vortices.
 - [ ] #9 CSS vignette, 256² cloud puffs, horizon haze band.
