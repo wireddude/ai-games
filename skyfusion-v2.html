@@ -301,7 +301,7 @@ function isLand(x, z){
   if (z < 680) return x > coastXAt(z);
   return x > 10;
 }
-function terrainHeight(x, z){
+function terrainHeightExact(x, z){
   if (!isLand(x, z)){
     const shore = isLand(x + 34, z) || isLand(x - 34, z) || isLand(x, z + 34) || isLand(x, z - 34);
     return shore ? -1.1 : -18;
@@ -321,6 +321,40 @@ function terrainHeight(x, z){
   const downtown = gauss(x, z, 420, 8, 190, 120);
   if (downtown > 0.15) h = h * (1 - clamp(downtown, 0, 1)) + 7.1 * clamp(downtown, 0, 1);
   return h;
+}
+// Baked heightmap: terrainHeightExact() is expensive (polygon walks + fbm noise) and was being
+// called every frame for the camera, blob, contrails, debris, enemies, and traffic. Bake it once
+// into a grid and bilinear-sample instead. The exact function still runs for the bake itself;
+// all gameplay sampling now goes through the fast terrainHeight().
+const HM_N = 256, HM_SIZE = 5400, HM_HALF = HM_SIZE / 2, HM_STEP = HM_SIZE / HM_N;
+const hmH = new Float32Array((HM_N + 1) * (HM_N + 1));
+const hmLand = new Uint8Array((HM_N + 1) * (HM_N + 1));
+(function bakeHeightmap(){
+  for (let iz = 0; iz <= HM_N; iz++){
+    const z = -HM_HALF + iz * HM_STEP;
+    for (let ix = 0; ix <= HM_N; ix++){
+      const x = -HM_HALF + ix * HM_STEP;
+      const i = iz * (HM_N + 1) + ix;
+      hmLand[i] = isLand(x, z) ? 1 : 0;
+      hmH[i] = terrainHeightExact(x, z);
+    }
+  }
+})();
+function terrainHeight(x, z){
+  const fx = clamp((x + HM_HALF) / HM_STEP, 0, HM_N - 1e-4);
+  const fz = clamp((z + HM_HALF) / HM_STEP, 0, HM_N - 1e-4);
+  const ix = fx | 0, iz = fz | 0;
+  const tx = fx - ix, tz = fz - iz;
+  const i = iz * (HM_N + 1) + ix, s = HM_N + 1;
+  const h0 = hmH[i] + (hmH[i + 1] - hmH[i]) * tx;
+  const h1 = hmH[i + s] + (hmH[i + s + 1] - hmH[i + s]) * tx;
+  return h0 + (h1 - h0) * tz;
+}
+// Nearest-node land lookup (land flags don't interpolate).
+function isLandFast(x, z){
+  const ix = clamp(Math.round((x + HM_HALF) / HM_STEP), 0, HM_N);
+  const iz = clamp(Math.round((z + HM_HALF) / HM_STEP), 0, HM_N);
+  return hmLand[iz * (HM_N + 1) + ix] === 1;
 }
 const COL = {
   sand: new THREE.Color(0xe7d4a6), grass: new THREE.Color(0x8ea45e), sage: new THREE.Color(0x8b9160),
@@ -668,18 +702,16 @@ function buildOcean(){
       uniform vec3 deep; uniform vec3 shallow; uniform vec3 bay;
       uniform vec3 camPos; uniform vec3 sunDir; uniform float t; uniform float night;
       varying vec3 vWorld;
-      float wave(vec2 p){
-        return sin(p.x * 0.016 + t * 0.85) * 0.5
-             + cos(p.y * 0.013 - t * 0.6) * 0.36
-             + sin((p.x + p.y) * 0.008 + t * 0.4) * 0.18;
-      }
       void main(){
-        float e = 3.0;
-        float hL = wave(vWorld.xz - vec2(e, 0.0));
-        float hR = wave(vWorld.xz + vec2(e, 0.0));
-        float hD = wave(vWorld.xz - vec2(0.0, e));
-        float hU = wave(vWorld.xz + vec2(0.0, e));
-        vec3 N = normalize(vec3(hL - hR, e * 2.0, hD - hU));
+        vec2 p = vWorld.xz;
+        float a1 = p.x * 0.016 + t * 0.85;
+        float a2 = p.y * 0.013 - t * 0.6;
+        float a3 = (p.x + p.y) * 0.008 + t * 0.4;
+        float c1 = cos(a1), s2 = sin(a2), c3 = cos(a3);
+        // Analytic derivatives of the same wave sum (≈⅓ the trig of finite differences).
+        float dhdx = 0.5 * 0.016 * c1 + 0.18 * 0.008 * c3;
+        float dhdz = -0.36 * 0.013 * s2 + 0.18 * 0.008 * c3;
+        vec3 N = normalize(vec3(-dhdx, 1.0, -dhdz));
         vec3 V = normalize(camPos - vWorld);
         vec3 L = normalize(sunDir);
         vec3 H = normalize(L + V);
@@ -2843,7 +2875,7 @@ function updateFlight(dt){
   writePlane();
 
   const ground = terrainHeight(flight.pos.x, flight.pos.z);
-  const overWater = !isLand(flight.pos.x, flight.pos.z);
+  const overWater = !isLandFast(flight.pos.x, flight.pos.z);
   const surface = overWater ? SEA : ground;
   const onRunway = Math.abs(flight.pos.x - RUNWAY.x) < RUNWAY.halfL && Math.abs(flight.pos.z - RUNWAY.z) < RUNWAY.halfW;
   const gearDown = flight.gear > 0.65;

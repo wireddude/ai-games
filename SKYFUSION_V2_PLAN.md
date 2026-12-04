@@ -28,14 +28,17 @@ Check items off as they ship. Verify JS edits with: extract the `<script type="m
 - [x] #5 Camera near/far → 0.5 / 6500.
 - Status: node --check passed. Browser test checklist below.
 
-## Chunk 3 — heavy perf  ⬜ TODO (session 3, the big one)
-- [ ] #1 `terrainHeight()` hot path → bake a startup grid (e.g. 256×256 over the 5400×5400 world,
-      height + land flag), bilinear sample; keep exact function for build-time & landing checks.
-      Callers per frame: camera floor, blob, contrails, debris, enemies, traffic, landing.
-- [ ] #3 Ocean shader finite-differences `wave()` 4× per fragment → analytic derivatives from the
-      same sin/cos terms (⅓ the trig).
-- Notes: verify terrain looks identical (no seams/colour banding), waves still animate, enemies/
-  traffic/clamp to correct heights. Test on the med preset and mobile if possible.
+## Chunk 3 — heavy perf  ✅ DONE (session 3)
+- [x] #1 Baked heightmap: `terrainHeightExact()` (original function) runs once at startup into a
+      257×257 grid (`hmH`/`hmLand`, ~0.5 MB); `terrainHeight()` is now bilinear sampling and
+      `isLandFast()` nearest-node lookup. All per-frame callers (camera, blob, contrails, debris,
+      enemies, traffic, landing) and build-time placement now use the fast path, so collision and
+      visuals sample the identical surface. `buildTerrain()` needed no change — it calls
+      `terrainHeight()`, which now matches collision exactly.
+- [x] #3 Ocean fragment shader: finite-difference normals replaced with analytic derivatives of
+      the same wave sum (3 cos/sin evaluations instead of 12). Vertex-shader `wave()` displacement
+      untouched.
+- Status: node --check passed. Browser test checklist below.
 
 ## Chunk 4 (optional) — quality rebuild hitch  ⬜ TODO (session 4, only if #12 still felt)
 - [ ] #12 `setQuality()` rebuilds env synchronously → chunk the build across frames or show a
