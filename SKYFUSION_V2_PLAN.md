@@ -106,6 +106,28 @@ Check items off as they ship. Verify JS edits with: extract the `<script type="m
       shiny lip + chevrons, hard turns shed tip wisps, corners slightly darkened, clouds
       fluffier, horizon has a haze band, no console errors, FPS unchanged.
 
+## Chunk 10 — city expansion, maneuvers, plane swap  ✅ CODE DONE (session 8)
+- [x] **Maneuver over-sensitivity**: `e.repeat` guard added at top of keydown handler — OS key
+      auto-repeat was firing repeated keydowns that registered as accidental double-taps →
+      surprise loop/roll while holding a key to descend. Hold-loop thresholds raised:
+      full-stick (>0.97) + steep attitude (>0.78) + 0.62 s hold (was 0.9/0.7/0.48 s). L key and
+      loop button remain explicit.
+- [x] **Aircraft feel**: speed-based FOV kick (`speedFrac² * 14`, damped rate 5) + subtle
+      sinusoidal camera shake above speedFrac 0.55. Engine audio already throttle-driven.
+- [x] **Mid-game plane swap**: HUD `✈ PLANE` button → `openPlanePicker()` overlay (z-index 30,
+      backdrop-click closes). Q key still cycles. Toast on swap.
+- [x] **City expansion**: new `cityExpansion()` IIFE —
+      - 90 instanced gabled-roof houses in eastern residential band (x 620–1050), per-instance
+        HSL tints, solid collision.
+      - 26 mid-rise apartments/shops filling the band.
+      - Street grid: 5 E-W + 5 N-S avenues downtown, 6 E-W + 7 N-S residential.
+      - 64 instanced cars circulating the grid (23 routes, per-instance color, lane offset).
+      - Terrain flattening gauss added for the residential band (matches downtown pattern).
+      - Cars hooked into `stepSim` via `window.__sfCarUpdate`.
+- [ ] Browser test: houses sit on ground (no float), cars move along streets, ✈ PLANE button
+      works mid-flight, holding S/↓ no longer triggers loop, deliberate hold still loops,
+      FOV opens at speed, no console errors, FPS unchanged.
+
 ## Chunk 4 (optional) — quality rebuild hitch  ⏭ SKIPPED (session 7)
 - [x] #12 User confirmed no stuttering when switching quality — heightmap bake (chunk 3) already
       hides the cost. No action needed unless it's ever felt again.
