@@ -40,6 +40,34 @@ Check items off as they ship. Verify JS edits with: extract the `<script type="m
       untouched.
 - Status: node --check passed. Browser test checklist below.
 
+## Graphics phase
+
+### Chunk 5 — lighting & reflections  ✅ DONE (session 4)
+- [x] #1 PMREM env map baked from the sky shader (`bakeEnv()`); `scene.environment` set at
+      startup and re-baked only when the day/night blend shifts >0.06. Metals/glass now reflect.
+- [x] #2 Sun shadows: 1024/1024/2048 map per quality preset (`applyShadowQuality()`), tight
+      ±300-unit frustum that follows the player (`sun.target`), PCF via `shadowMap.enabled`.
+      Opt-out flags (`userData.noCast/noReceive`) keep sky, ocean, foam, blob, and bullet pools
+      out of the shadow pass; terrain/plants/buildings/aircraft cast and receive.
+- [x] #3 `glassMat` now uses `winTex` as `emissiveMap` — downtown windows light up at night
+      (DAY.glassEmissive 0.45→0.06, NIGHT 1.9→1.35 so day doesn't glow).
+- Status: node --check passed. Browser test: shadows under plane/buildings, reflections on the
+      787 engines/glass, night-mode lit windows (T), quality switch keeps shadows working.
+
+### Chunk 6 — building detail & terrain grain  ⬜ TODO (session 5)
+- [ ] #4 Buildings: instanced roof furniture (parapets, AC boxes, tanks, masts), setbacks on
+      hero towers, procedural canvas normal map on facades.
+- [ ] #6 Terrain grain: 512² canvas noise as `map` on the terrain material (multiplies with
+      vertex colors).
+
+### Chunk 7 — airport & waves  ⬜ TODO (session 6)
+- [ ] #5 Airport: hangars, jet bridges, PAPI, approach lights, taxiway markings.
+- [ ] #7 Waves: higher amplitudes, secondary chop, whitecap foam in the fragment shader.
+
+### Chunk 8 (optional) — aircraft & polish  ⬜ TODO
+- [ ] #8 Fuselage lathe segments up, nacelle detail, wingtip vortices.
+- [ ] #9 CSS vignette, 256² cloud puffs, horizon haze band.
+
 ## Chunk 4 (optional) — quality rebuild hitch  ⬜ TODO (session 4, only if #12 still felt)
 - [ ] #12 `setQuality()` rebuilds env synchronously → chunk the build across frames or show a
       "REBUILDING…" toast; maybe defer until after Chunk 3 (heightmap may already hide the cost).

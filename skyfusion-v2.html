@@ -379,9 +379,9 @@ function terrainColor(x, z, h, land, out){
 }
 
 const PRESETS = {
-  low:  { seg: 100, ocean: 36, clouds: 7,  hi: 3, palms: 22, cypress: 14, dpr: 1.15, foam: 40 },
-  med:  { seg: 136, ocean: 60, clouds: 11, hi: 5, palms: 46, cypress: 26, dpr: 1.5,  foam: 28 },
-  high: { seg: 176, ocean: 84, clouds: 20, hi: 9, palms: 68, cypress: 36, dpr: 2,    foam: 22 }
+  low:  { seg: 100, ocean: 36, clouds: 7,  hi: 3, palms: 22, cypress: 14, dpr: 1.15, foam: 40, shadow: 1024 },
+  med:  { seg: 136, ocean: 60, clouds: 11, hi: 5, palms: 46, cypress: 26, dpr: 1.5,  foam: 28, shadow: 1024 },
+  high: { seg: 176, ocean: 84, clouds: 20, hi: 9, palms: 68, cypress: 36, dpr: 2,    foam: 22, shadow: 2048 }
 };
 let quality = coarse ? "med" : "high";
 let qualityLock = false;
@@ -403,7 +403,34 @@ const hemi = new THREE.HemisphereLight(0xd7ecff, 0x8d7c58, 0.88);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff3df, 1.55);
 sun.position.set(-780, 1040, 220);
+sun.castShadow = true;
+sun.shadow.camera.left = -300; sun.shadow.camera.right = 300;
+sun.shadow.camera.top = 300; sun.shadow.camera.bottom = -300;
+sun.shadow.camera.near = 200; sun.shadow.camera.far = 3200;
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 1.5;
+sun.shadow.camera.updateProjectionMatrix();
 scene.add(sun);
+scene.add(sun.target);
+// Shadow map size follows the quality preset; resizing requires dropping the old map.
+function applyShadowQuality(){
+  const size = PRESETS[quality].shadow;
+  renderer.shadowMap.enabled = size > 0;
+  sun.castShadow = size > 0;
+  if (size > 0 && sun.shadow.mapSize.x !== size){
+    sun.shadow.mapSize.set(size, size);
+    if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; }
+  }
+}
+// Enable shadows on everything under `root`, honouring per-object opt-out flags.
+function enableShadows(root){
+  root.traverse((o) => {
+    if (o.isMesh){
+      o.castShadow = !o.userData.noCast;
+      o.receiveShadow = !o.userData.noReceive;
+    }
+  });
+}
 const fill = new THREE.DirectionalLight(0xc9daf0, 0.38);
 fill.position.set(620, 380, -480);
 scene.add(fill);
@@ -438,7 +465,25 @@ const skyMat = new THREE.ShaderMaterial({
 });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(5200, 28, 18), skyMat);
 sky.frustumCulled = false;
+sky.userData.noCast = sky.userData.noReceive = true;
 scene.add(sky);
+
+// Image-based lighting: bake the procedural sky into a PMREM env map once (and whenever the
+// day/night blend has moved far enough). Gives every metal/glass surface real reflections
+// for a one-off startup cost instead of per-frame work.
+const pmrem = new THREE.PMREMGenerator(renderer);
+let envRT = null, envBakedT = -999;
+function bakeEnv(){
+  const es = new THREE.Scene();
+  const em = new THREE.Mesh(new THREE.SphereGeometry(60, 32, 20), skyMat);
+  es.add(em);
+  const rt = pmrem.fromScene(es, 0.05);
+  em.geometry.dispose();
+  if (envRT) envRT.dispose();
+  envRT = rt;
+  scene.environment = rt.texture;
+  envBakedT = DN.cur;
+}
 
 function fit(){
   const cap = PRESETS[quality].dpr;
@@ -471,7 +516,7 @@ const DAY = {
   skyTop: new THREE.Color(0x1c6eb6), skyHor: new THREE.Color(0xf2d7bf), skyBot: new THREE.Color(0xc5d9ee),
   glowCol: new THREE.Color(0xffe6c4), glowStr: 1.0, discStr: 1.0,
   clear: new THREE.Color(0xd7e8f6), exposure: 1.08,
-  glassEmissive: 0.45, lamp: 0.85, starAlpha: 0.0
+  glassEmissive: 0.06, lamp: 0.85, starAlpha: 0.0
 };
 const NIGHT = {
   fogC: new THREE.Color(0x0a1226), fogNear: 340, fogFar: 2100,
@@ -481,7 +526,7 @@ const NIGHT = {
   skyTop: new THREE.Color(0x050a1a), skyHor: new THREE.Color(0x1a2b4a), skyBot: new THREE.Color(0x0a1424),
   glowCol: new THREE.Color(0xbcd0f0), glowStr: 0.55, discStr: 0.9,
   clear: new THREE.Color(0x050a1a), exposure: 0.98,
-  glassEmissive: 1.9, lamp: 2.6, starAlpha: 0.92
+  glassEmissive: 1.35, lamp: 2.6, starAlpha: 0.92
 };
 const _cA = new THREE.Color(), _vA = new THREE.Vector3();
 function applyDayNight(){
@@ -494,7 +539,11 @@ function applyDayNight(){
   hemi.intensity = THREE.MathUtils.lerp(DAY.hemiInt, NIGHT.hemiInt, t);
   sun.color.copy(_cA.copy(DAY.sunC).lerp(NIGHT.sunC, t));
   sun.intensity = THREE.MathUtils.lerp(DAY.sunInt, NIGHT.sunInt, t);
-  sun.position.copy(_vA.copy(DAY.sunPos).lerp(NIGHT.sunPos, t));
+  // Sun rides with the player so the (tight) shadow frustum always covers the action.
+  _vA.copy(DAY.sunPos).lerp(NIGHT.sunPos, t).normalize();
+  sun.position.copy(flight.pos).addScaledVector(_vA, 1500);
+  sun.target.position.copy(flight.pos);
+  sun.target.updateMatrixWorld();
   fill.color.copy(_cA.copy(DAY.fillC).lerp(NIGHT.fillC, t));
   fill.intensity = THREE.MathUtils.lerp(DAY.fillInt, NIGHT.fillInt, t);
   const u = skyMat.uniforms;
@@ -506,10 +555,10 @@ function applyDayNight(){
   u.glowCol.value.copy(DAY.glowCol).lerp(NIGHT.glowCol, t);
   u.glowStr.value = THREE.MathUtils.lerp(DAY.glowStr, NIGHT.glowStr, t);
   u.discStr.value = THREE.MathUtils.lerp(DAY.discStr, NIGHT.discStr, t);
-  u.sun.value.copy(sun.position).normalize();
+  u.sun.value.copy(_vA);
   renderer.setClearColor(_cA.copy(DAY.clear).lerp(NIGHT.clear, t), 1);
   renderer.toneMappingExposure = THREE.MathUtils.lerp(DAY.exposure, NIGHT.exposure, t);
-  if (oceanMat) oceanMat.uniforms.sunDir.value.copy(sun.position).normalize();
+  if (oceanMat) oceanMat.uniforms.sunDir.value.copy(_vA);
   glassMat.emissiveIntensity = THREE.MathUtils.lerp(DAY.glassEmissive, NIGHT.glassEmissive, t);
   for (const m of lampMats) m.color.setScalar(THREE.MathUtils.lerp(DAY.lamp, NIGHT.lamp, t));
   if (DN.starMat) DN.starMat.uniforms.uOp.value = THREE.MathUtils.lerp(DAY.starAlpha, NIGHT.starAlpha, t);
@@ -549,6 +598,8 @@ function updateDayNight(dt){
   if (DN.auto){ DN.t += dt / 150; DN.target = (Math.sin(DN.t) + 1) / 2; }
   DN.cur = THREE.MathUtils.damp(DN.cur, DN.target, 0.55, dt);
   applyDayNight();
+  // Re-bake the env map only when the sky has actually shifted (one-off cost, not per frame).
+  if (!envRT || Math.abs(DN.cur - envBakedT) > 0.06) bakeEnv();
   if (DN.starMat){ DN.starMat.uniforms.uT.value = elapsedGlobal; if (DN.stars) DN.stars.visible = DN.starMat.uniforms.uOp.value > 0.01; }
 }
 function toggleDayNight(){
@@ -668,8 +719,8 @@ function buildTerrain(){
   g.setIndex(idx);
   g.computeVertexNormals();
   const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0 }));
-  mesh.receiveShadow = false;
   addDyn(mesh);
+  enableShadows(mesh);
 }
 function buildOcean(){
   const spec = PRESETS[quality];
@@ -731,7 +782,9 @@ function buildOcean(){
   const ocean = new THREE.Mesh(geo, oceanMat);
   ocean.rotation.x = -Math.PI / 2;
   ocean.position.y = SEA;
+  ocean.userData.noCast = true; // receives shadows, never casts
   addDyn(ocean);
+  enableShadows(ocean);
 }
 function buildClouds(){
   const spec = PRESETS[quality];
@@ -779,7 +832,9 @@ function buildFoam(){
     mesh.setMatrixAt(i, dummy.matrix);
   }
   mesh.instanceMatrix.needsUpdate = true;
+  mesh.userData.noCast = true; // foam sits on the water; shadows would double-darken it
   addDyn(mesh);
+  enableShadows(mesh);
 }
 function buildPlants(){
   const spec = PRESETS[quality];
@@ -818,10 +873,12 @@ function buildPlants(){
     new THREE.SphereGeometry(2.1, 8, 6), new THREE.MeshStandardMaterial({ color: 0x3f8f4e, roughness: 0.8 }), 4.2);
   inst(cypress, new THREE.CylinderGeometry(0.35, 0.55, 3.2, 6), new THREE.MeshStandardMaterial({ color: 0x6a4a34, roughness: 0.9 }),
     new THREE.ConeGeometry(2.4, 8, 8), new THREE.MeshStandardMaterial({ color: 0x2f5a38, roughness: 0.86 }), 4.6);
+  for (const obj of built) if (obj.isInstancedMesh) enableShadows(obj);
 }
 function rebuildEnv(){
   dressRnd = mulberry(21);
   clearDyn();
+  applyShadowQuality();
   buildTerrain();
   buildOcean();
   buildClouds();
@@ -950,7 +1007,8 @@ const CRASH_WHY = {
 /* ---------- city, bridge, field ---------- */
 const concrete = new THREE.MeshStandardMaterial({ color: 0xc5c9ce, roughness: 0.7, metalness: 0.08 });
 const asphalt = new THREE.MeshStandardMaterial({ color: 0x3e474c, roughness: 0.92 });
-const glassMat = new THREE.MeshStandardMaterial({ map: winTex, color: 0xd5e4ee, roughness: 0.32, metalness: 0.42, emissive: 0x1b2834, emissiveIntensity: 0.45 });
+// winTex doubles as the emissive map so towers genuinely light up at night.
+const glassMat = new THREE.MeshStandardMaterial({ map: winTex, color: 0xd5e4ee, roughness: 0.32, metalness: 0.42, emissive: 0xbfe0ff, emissiveMap: winTex, emissiveIntensity: 0.06 });
 const sandMat = new THREE.MeshStandardMaterial({ color: 0xd9c7a4, roughness: 0.78 });
 const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.45, metalness: 0.08 });
 function box(w, h, d, mat, x, y, z, parent, tag){
@@ -1545,6 +1603,7 @@ function selectPlane(key){
   }); }
   plane = P.build();
   scene.add(plane);
+  enableShadows(plane);
   plane.userData.prop = plane.userData.prop || null;
   // buildPlayer sets userData.prop; buildDreamliner has none.
   planeTips.tipL.fromArray(P.tipL);
@@ -3202,6 +3261,12 @@ function frame(){
   stepSim(dt);
   renderer.render(scene, camera);
 }
+enableShadows(scene);
+blob.userData.noCast = blob.userData.noReceive = true;
+for (const s of playerShots) s.userData.noCast = true;
+for (const s of enemyShots) s.userData.noCast = true;
+enableShadows(scene); // re-run so the flags above take effect
+bakeEnv();
 frame();
 api.ready = true;
 </script>
