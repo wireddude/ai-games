@@ -208,7 +208,7 @@
         <div><b>FIRE</b> · touch trigger</div>
         <div><b>C / V</b> · chase or cockpit</div>
         <div><b>Q</b> · next plane (or tap a card)</div>
-        <div><b>R / M / G</b> · reset, mute, bandits</div>
+        <div><b>R / M / G / H</b> · reset, mute, bandits, traffic</div>
         <div><b>T / N</b> · day &amp; night, auto-dusk</div>
         <div><b>P / Esc</b> · pause (auto on window blur)</div>
       </div>
@@ -887,6 +887,11 @@ function collectHits(x0, z0, x1, z1){
     }
   }
 }
+function shotHitsTerrain(a, b){
+  const ground = Math.max(terrainHeight((a.x + b.x) * 0.5, (a.z + b.z) * 0.5), SEA);
+  if (Math.min(a.y, b.y) < ground) return true;
+  return !!sceneryHit(a.x, a.y, a.z, b.x, b.y, b.z, 0.2);
+}
 function sceneryHit(x0, y0, z0, x1, y1, z1, pad){
   collectHits(x0, z0, x1, z1);
   const mx = (x0 + x1) * 0.5, my = (y0 + y1) * 0.5, mz = (z0 + z1) * 0.5;
@@ -1194,6 +1199,9 @@ gearWheel.rotateZ(Math.PI / 2);
 gearWheel.userData.keep = true;
 const gearStrutMat = new THREE.MeshStandardMaterial({ color: 0xd5dbe0, roughness: 0.32, metalness: 0.62 });
 const gearWheelMat = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.78, metalness: 0.2 });
+// Shared across every plane build — must survive selectPlane()'s disposal sweep.
+gearStrutMat.userData.keep = true;
+gearWheelMat.userData.keep = true;
 function attachGear(g, legs){
   const gear = new THREE.Group();
   for (const [x, y, z, h, twin] of legs){
@@ -1497,7 +1505,11 @@ function selectPlane(key){
   planeKey = key;
   const P = PLANES[key];
   // Swap the mesh: drop the old, build the new.
-  if (plane){ scene.remove(plane); plane.traverse((o) => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); }
+  if (plane){ scene.remove(plane); plane.traverse((o) => {
+    if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose();
+    const mats = o.material ? [].concat(o.material) : [];
+    for (const m of mats) if (m && !m.userData.keep) m.dispose();
+  }); }
   plane = P.build();
   scene.add(plane);
   plane.userData.prop = plane.userData.prop || null;
@@ -1595,7 +1607,7 @@ cMat = new THREE.ShaderMaterial({
       vec3 p = position; p.y += (1.0 - l) * (3.0 + aSeed * 5.0); p.x += sin(aSeed * 40.0 + uT * 0.6) * (1.0 - l) * 3.0;
       vec4 mv = modelViewMatrix * vec4(p, 1.0);
       float grow = mix(0.55, 2.1, 1.0 - l);
-      gl_PointSize = aSize * grow * (900.0 / max(1.0, -mv.z));
+      gl_PointSize = min(aSize * grow * (900.0 / max(1.0, -mv.z)), 240.0);
       gl_Position = projectionMatrix * mv; }`,
   fragmentShader: `varying float vA;
     void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d) * vA * 0.22;
@@ -1623,7 +1635,7 @@ function updateContrail(dt){
       const tip = _tip;
       const i = cHead; cHead = (cHead + 1) % MAXC;
       cPos[i * 3] = tip.x; cPos[i * 3 + 1] = tip.y; cPos[i * 3 + 2] = tip.z;
-      cMax[i] = 1.6 + rnd() * 1.2; cLife[i] = cMax[i]; cLifeA[i] = 1.0;
+      cMax[i] = 1.6 + Math.random() * 1.2; cLife[i] = cMax[i]; cLifeA[i] = 1.0;
     }
   } else cEmit = 0;
   cMat.uniforms.uT.value = elapsedGlobal;
@@ -1645,7 +1657,7 @@ const playerVel = new THREE.Vector3(), noseW = new THREE.Vector3(), aim = new TH
 const _up = new THREE.Vector3(), _right = new THREE.Vector3(), _shotDir = new THREE.Vector3(), _zAxis = new THREE.Vector3(0, 0, 1);
 const state = {
   started: false, dead: false, score: 0, combo: 0, comboT: 0, got: 0, cam: 0,
-  hp: 100, invuln: 2.4, shots: 0, kills: 0, dogfights: true, traffic: true, waveIn: 72, wave: 0, hurt: 0, gun: 0, hold: false, holdTraffic: false, paused: false,
+  hp: 100, invuln: 2.6, shots: 0, kills: 0, dogfights: true, traffic: true, waveIn: 72, wave: 0, hurt: 0, gun: 0, hold: false, holdTraffic: false, paused: false,
   minUp: 1, maxNose: 0, crashWhy: "", frame: 0
 };
 let camSnap = false;
@@ -2059,6 +2071,7 @@ function updateEnemies(dt){
     let ay = flight.pos.y + playerVel.y * 0.45 + 6;
     let az = flight.pos.z + playerVel.z * 0.45;
     const T = ETYPES[e.type];
+    composeQ(e.yaw, e.pitch, e.roll, e.mesh.quaternion);
     const dx0 = ax - e.pos.x, dy0 = ay - e.pos.y, dz0 = az - e.pos.z;
     const dist = Math.hypot(dx0, dy0, dz0);
     if (dist < T.orbit){
@@ -2077,7 +2090,6 @@ function updateEnemies(dt){
     e.pitch = THREE.MathUtils.damp(e.pitch, targetPitch, 2.1, dt);
     e.roll = THREE.MathUtils.damp(e.roll, clamp(-err * 1.15, -0.85, 0.85), 3, dt);
     e.speed = THREE.MathUtils.damp(e.speed, dist > 280 ? T.spdFar : T.spdNear, 1.1, dt);
-    applyAttitude(e.mesh, e.yaw, e.pitch, e.roll, e.pos);
     fwd.set(0, 0, -1).applyQuaternion(e.mesh.quaternion);
     e.vel.copy(fwd).multiplyScalar(e.speed);
     e.pos.addScaledVector(e.vel, dt);
@@ -2116,6 +2128,7 @@ function updateShots(dt){
       s.position.addScaledVector(s.userData.vel, dt);
       if (s.userData.life <= 0){ s.visible = false; continue; }
       const a = s.userData.prev, b = s.position;
+      if (shotHitsTerrain(a, b)){ s.visible = false; s.userData.life = 0; continue; }
       if (friendly){
         for (const e of enemies){
           if (!e.alive) continue;
@@ -2582,6 +2595,9 @@ addEventListener("blur", () => {
   placeKnob(0, 0);
   if (state.started && !state.dead && !state.paused) togglePause();
 });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && state.started && !state.dead && !state.paused) togglePause();
+});
 addEventListener("wheel", (e) => {
   e.preventDefault();
   if (!state.started) return;
@@ -2701,7 +2717,7 @@ function collect(r){
   const pts = 100 * state.combo;
   state.score += pts;
   playChime(state.combo);
-  toast(state.combo > 1 ? `+${pts}  ${r.name}` : `+${pts}  ${r.name}`);
+  toast(`+${pts}  ${r.name}`);
   if (state.got >= rings.length){
     state.score += 500;
     toast("COURSE CLEAR  +500");
