@@ -671,6 +671,82 @@ function windowTexture(){
   return t;
 }
 const winTex = windowTexture();
+// Terrain grain: near-white mottled texture multiplied with vertex colors to break up the flat wash.
+function grainTexture(){
+  const S = 512, cv = document.createElement("canvas");
+  cv.width = cv.height = S;
+  const x = cv.getContext("2d");
+  x.fillStyle = "#fbfbf7"; x.fillRect(0, 0, S, S);
+  const rng = mulberry(77);
+  for (let i = 0; i < 2600; i++){
+    x.fillStyle = rng() < 0.55
+      ? `rgba(70,80,55,${(0.03 + rng() * 0.05).toFixed(3)})`
+      : `rgba(255,255,248,${(0.04 + rng() * 0.07).toFixed(3)})`;
+    const s = 1 + rng() * 3;
+    x.fillRect(rng() * S, rng() * S, s, s);
+  }
+  for (let i = 0; i < 160; i++){
+    const cx = rng() * S, cy = rng() * S, r = 6 + rng() * 34;
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, rng() < 0.5 ? "rgba(60,72,48,0.07)" : "rgba(255,255,245,0.08)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    x.fillStyle = g;
+    x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(56, 56);
+  t.anisotropy = 4;
+  t.userData.keep = true;
+  return t;
+}
+const grainTex = grainTexture();
+// Facade normal map: blurred noise heightfield → tangent-space normals, so towers catch light
+// unevenly instead of looking injection-molded.
+function facadeNormalTexture(){
+  const S = 256;
+  const rng = mulberry(55);
+  let a = new Float32Array(S * S);
+  const b = new Float32Array(S * S);
+  for (let i = 0; i < S * S; i++) a[i] = rng();
+  for (let pass = 0; pass < 2; pass++){
+    for (let y = 0; y < S; y++){
+      for (let x = 0; x < S; x++){
+        let s = 0;
+        for (let dy = -1; dy <= 1; dy++){
+          for (let dx = -1; dx <= 1; dx++) s += a[((y + dy + S) % S) * S + ((x + dx + S) % S)];
+        }
+        b[y * S + x] = s / 9;
+      }
+    }
+    const t = a; a = b; // pass 1: a→b, pass 2: b→a
+  }
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = S;
+  const ctx = cv.getContext("2d");
+  const img = ctx.createImageData(S, S);
+  const strength = 2.2;
+  for (let y = 0; y < S; y++){
+    for (let x = 0; x < S; x++){
+      const nx = (a[y * S + ((x - 1 + S) % S)] - a[y * S + ((x + 1) % S)]) * strength;
+      const ny = (a[((y - 1 + S) % S) * S + x] - a[((y + 1) % S) * S + x]) * strength;
+      const l = Math.hypot(nx, ny, 1);
+      const i = (y * S + x) * 4;
+      img.data[i] = (nx / l * 0.5 + 0.5) * 255;
+      img.data[i + 1] = (ny / l * 0.5 + 0.5) * 255;
+      img.data[i + 2] = (1 / l * 0.5 + 0.5) * 255;
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(2, 2);
+  t.userData.keep = true;
+  return t;
+}
+const facadeTex = facadeNormalTexture();
 
 let built = [];
 const clouds = [];
@@ -718,7 +794,12 @@ function buildTerrain(){
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
-  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0 }));
+  const uv = [];
+  for (let iz = 0; iz <= n; iz++){
+    for (let ix = 0; ix <= n; ix++) uv.push(ix / n, iz / n);
+  }
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: grainTex, vertexColors: true, roughness: 0.96, metalness: 0 }));
   addDyn(mesh);
   enableShadows(mesh);
 }
@@ -1008,9 +1089,9 @@ const CRASH_WHY = {
 const concrete = new THREE.MeshStandardMaterial({ color: 0xc5c9ce, roughness: 0.7, metalness: 0.08 });
 const asphalt = new THREE.MeshStandardMaterial({ color: 0x3e474c, roughness: 0.92 });
 // winTex doubles as the emissive map so towers genuinely light up at night.
-const glassMat = new THREE.MeshStandardMaterial({ map: winTex, color: 0xd5e4ee, roughness: 0.32, metalness: 0.42, emissive: 0xbfe0ff, emissiveMap: winTex, emissiveIntensity: 0.06 });
-const sandMat = new THREE.MeshStandardMaterial({ color: 0xd9c7a4, roughness: 0.78 });
-const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.45, metalness: 0.08 });
+const glassMat = new THREE.MeshStandardMaterial({ map: winTex, color: 0xd5e4ee, roughness: 0.32, metalness: 0.42, emissive: 0xbfe0ff, emissiveMap: winTex, emissiveIntensity: 0.06, normalMap: facadeTex, normalScale: new THREE.Vector2(0.5, 0.5) });
+const sandMat = new THREE.MeshStandardMaterial({ color: 0xd9c7a4, roughness: 0.78, normalMap: facadeTex, normalScale: new THREE.Vector2(0.4, 0.4) });
+const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.45, metalness: 0.08, normalMap: facadeTex, normalScale: new THREE.Vector2(0.4, 0.4) });
 function box(w, h, d, mat, x, y, z, parent, tag){
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   m.position.set(x, y, z);
@@ -1018,6 +1099,7 @@ function box(w, h, d, mat, x, y, z, parent, tag){
   if (tag) addSolid(x, y, z, w * 0.5, h * 0.5, d * 0.5, tag);
   return m;
 }
+const BUILDINGS = [];
 (function city(){
   const rng = mulberry(9);
   const heroes = [
@@ -1030,6 +1112,9 @@ function box(w, h, d, mat, x, y, z, parent, tag){
     if (!isLand(x, z)) continue;
     const base = terrainHeight(x, z);
     box(w, h, d, glassMat, x, base + h / 2, z, scene, "building");
+    BUILDINGS.push({ x, z, w, d, h, base });
+    // Setback crown on the tallest towers — breaks the flat-topped box silhouette.
+    if (h > 55) box(w * 0.55, h * 0.28, d * 0.55, glassMat, x, base + h + h * 0.14, z, scene, "building");
   }
   for (let i = 0; i < 16; i++){
     const x = 310 + rng() * 230;
@@ -1039,6 +1124,7 @@ function box(w, h, d, mat, x, y, z, parent, tag){
     const w = 12 + rng() * 16, d = 12 + rng() * 14, h = 8 + rng() * 20;
     const base = terrainHeight(x, z);
     box(w, h, d, rng() > 0.5 ? sandMat : whiteMat, x, base + h / 2, z, scene, "building");
+    BUILDINGS.push({ x, z, w, d, h, base });
   }
   const hotelY = terrainHeight(80, 575);
   box(72, 14, 26, new THREE.MeshStandardMaterial({ color: 0x8d3d3a, roughness: 0.7 }), 80, hotelY + 7, 575, scene, "building");
@@ -1063,11 +1149,66 @@ function box(w, h, d, mat, x, y, z, parent, tag){
     dummy.updateMatrix();
     mesh.setMatrixAt(n, dummy.matrix);
     addSolid(x, base + h * 0.5, z, w * 0.5, h * 0.5, d * 0.5, "building");
+    BUILDINGS.push({ x, z, w, d, h, base });
     n++;
   }
   mesh.count = n;
   mesh.instanceMatrix.needsUpdate = true;
   scene.add(mesh);
+})();
+// Rooftop furniture: instanced parapet caps, AC boxes, water tanks, and antenna masts so no
+// roofline is a bare rectangle anymore.
+(function roofDetails(){
+  const dummy = new THREE.Object3D();
+  const rng = mulberry(31);
+  const caps = [], acs = [], tanks = [], masts = [];
+  for (const b of BUILDINGS){
+    caps.push(b);
+    const roofY = b.base + b.h + 0.9; // parapet cap top
+    const iw = Math.max(1, b.w - 3), id = Math.max(1, b.d - 3);
+    const nAC = 1 + (rng() * 3 | 0);
+    for (let i = 0; i < nAC; i++){
+      acs.push([b.x + (rng() - 0.5) * iw, roofY, b.z + (rng() - 0.5) * id, 1.4 + rng() * 1.6, 1 + rng() * 1.2]);
+    }
+    if (rng() < 0.3 && b.w > 10) tanks.push([b.x + (rng() - 0.5) * iw, roofY, b.z + (rng() - 0.5) * id, 1 + rng() * 0.8, 1.6 + rng() * 1.4]);
+    if (rng() < 0.35) masts.push([b.x + (rng() - 0.5) * iw * 0.6, roofY, b.z + (rng() - 0.5) * id * 0.6, 4 + rng() * 8]);
+  }
+  function inst(geo, mat, list, place){
+    if (!list.length) return;
+    const m = new THREE.InstancedMesh(geo, mat, list.length);
+    for (let i = 0; i < list.length; i++){ place(list[i]); m.setMatrixAt(i, dummy.matrix); }
+    m.instanceMatrix.needsUpdate = true;
+    scene.add(m);
+    enableShadows(m);
+  }
+  const capMat = new THREE.MeshStandardMaterial({ color: 0xb9bec4, roughness: 0.85 });
+  const acMat = new THREE.MeshStandardMaterial({ color: 0x7d858c, roughness: 0.6, metalness: 0.35 });
+  const tankMat = new THREE.MeshStandardMaterial({ color: 0x9a8f7d, roughness: 0.7 });
+  const mastMat = new THREE.MeshStandardMaterial({ color: 0x565e66, roughness: 0.5, metalness: 0.5 });
+  inst(new THREE.BoxGeometry(1, 1, 1), capMat, caps, (b) => {
+    dummy.position.set(b.x, b.base + b.h + 0.45, b.z);
+    dummy.scale.set(b.w + 0.7, 0.9, b.d + 0.7);
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+  });
+  inst(new THREE.BoxGeometry(1, 1, 1), acMat, acs, (a) => {
+    dummy.position.set(a[0], a[1] + a[4] / 2, a[2]);
+    dummy.scale.set(a[3], a[4], a[3]);
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+  });
+  inst(new THREE.CylinderGeometry(0.5, 0.5, 1, 10), tankMat, tanks, (t) => {
+    dummy.position.set(t[0], t[1] + t[4] / 2, t[2]);
+    dummy.scale.set(t[3] * 2, t[4], t[3] * 2);
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+  });
+  inst(new THREE.CylinderGeometry(0.05, 0.09, 1, 5), mastMat, masts, (m) => {
+    dummy.position.set(m[0], m[1] + m[2] / 2, m[2]);
+    dummy.scale.set(1, m[2], 1);
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+  });
 })();
 (function bridge(){
   const p0 = new THREE.Vector3(350, 16, 145);

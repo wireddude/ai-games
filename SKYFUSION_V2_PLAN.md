@@ -54,11 +54,17 @@ Check items off as they ship. Verify JS edits with: extract the `<script type="m
 - Status: node --check passed. Browser test: shadows under plane/buildings, reflections on the
       787 engines/glass, night-mode lit windows (T), quality switch keeps shadows working.
 
-### Chunk 6 — building detail & terrain grain  ⬜ TODO (session 5)
-- [ ] #4 Buildings: instanced roof furniture (parapets, AC boxes, tanks, masts), setbacks on
-      hero towers, procedural canvas normal map on facades.
-- [ ] #6 Terrain grain: 512² canvas noise as `map` on the terrain material (multiplies with
-      vertex colors).
+### Chunk 6 — building detail & terrain grain  ✅ DONE (session 5)
+- [x] Removed the fake circular blob shadow (it duplicated the real shadow-map shadow — user
+      spotted both showing at once).
+- [x] #4 Buildings: `BUILDINGS` registry populated by city()/extraSkyline(); instanced parapet
+      caps, AC boxes, water tanks, and antenna masts on every roof; setback crowns on towers
+      h>55; procedural 256² facade normal map on glass/sand/white materials.
+- [x] #6 Terrain grain: 512² canvas mottle texture as `map` on the terrain material (UVs added
+      to the terrain geometry), multiplied with vertex colors; `userData.keep` so quality
+      rebuilds don't dispose it.
+- Status: node --check passed. Browser test: rooflines no longer bare rectangles, facades catch
+  light unevenly, terrain has grain not flat wash, no double plane shadow.
 
 ### Chunk 7 — airport & waves  ⬜ TODO (session 6)
 - [ ] #5 Airport: hangars, jet bridges, PAPI, approach lights, taxiway markings.
