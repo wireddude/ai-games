@@ -820,9 +820,10 @@ function buildOcean(){
       uniform float t;
       varying vec3 vWorld;
       float wave(vec2 p){
-        return sin(p.x * 0.016 + t * 0.85) * 0.5
-             + cos(p.y * 0.013 - t * 0.6) * 0.36
-             + sin((p.x + p.y) * 0.008 + t * 0.4) * 0.18;
+        return sin(p.x * 0.016 + t * 0.85) * 1.25
+             + cos(p.y * 0.013 - t * 0.6) * 0.85
+             + sin((p.x + p.y) * 0.008 + t * 0.4) * 0.5
+             + sin(p.x * 0.024 - p.y * 0.019 + t * 1.35) * 0.25;
       }
       void main(){
         vec4 wp = modelMatrix * vec4(position, 1.0);
@@ -839,11 +840,15 @@ function buildOcean(){
         float a1 = p.x * 0.016 + t * 0.85;
         float a2 = p.y * 0.013 - t * 0.6;
         float a3 = (p.x + p.y) * 0.008 + t * 0.4;
-        float c1 = cos(a1), s2 = sin(a2), c3 = cos(a3);
-        // Analytic derivatives of the same wave sum (≈⅓ the trig of finite differences).
-        float dhdx = 0.5 * 0.016 * c1 + 0.18 * 0.008 * c3;
-        float dhdz = -0.36 * 0.013 * s2 + 0.18 * 0.008 * c3;
+        float a4 = p.x * 0.024 - p.y * 0.019 + t * 1.35;
+        float s1 = sin(a1), c1 = cos(a1), s2 = sin(a2), c2 = cos(a2);
+        float s3 = sin(a3), c3 = cos(a3), s4 = sin(a4), c4 = cos(a4);
+        // Analytic derivatives of the same wave sum (no finite differences).
+        float dhdx = 1.25 * 0.016 * c1 + 0.5 * 0.008 * c3 + 0.25 * 0.024 * c4;
+        float dhdz = -0.85 * 0.013 * s2 + 0.5 * 0.008 * c3 - 0.25 * 0.019 * c4;
         vec3 N = normalize(vec3(-dhdx, 1.0, -dhdz));
+        // Whitecap foam on wave crests.
+        float crest = smoothstep(1.15, 1.85, s1 * 1.25 + c2 * 0.85 + s3 * 0.5 + s4 * 0.25);
         vec3 V = normalize(camPos - vWorld);
         vec3 L = normalize(sunDir);
         vec3 H = normalize(L + V);
@@ -856,6 +861,7 @@ function buildOcean(){
         float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0);
         col += mix(vec3(1.0, 0.96, 0.88), vec3(0.5, 0.62, 0.95), night) * spec * (0.32 * (1.0 - night * 0.55));
         col = mix(col, mix(vec3(0.75, 0.9, 0.95), vec3(0.2, 0.28, 0.42), night), fres * 0.22);
+        col = mix(col, vec3(0.9, 0.95, 0.97) * (1.0 - night * 0.35), crest * 0.55);
         col *= 1.0 - night * 0.4;
         gl_FragColor = vec4(col, 1.0);
       }`
@@ -1076,6 +1082,7 @@ function sceneryHit(x0, y0, z0, x1, y1, z1, pad){
 }
 const CRASH_WHY = {
   building: "You flew into a building.",
+  hangar: "That hangar is not a runway.",
   bridge: "Clipped the bridge.",
   pier: "The bridge pier is solid.",
   tower: "The tower won.",
@@ -1314,6 +1321,96 @@ let airportBeacon = null, windsock = null;
   sock.userData.cone = cone;
   scene.add(sock);
   windsock = cone;
+})();
+// Airport furniture: arched hangars, jet bridges, PAPI, approach lighting, taxiway paint.
+(function airportExtras(){
+  const y = RUNWAY.y;
+  // --- Hangars (arched roofs) south of the runway -----------------------------
+  const hangarMat = new THREE.MeshStandardMaterial({ color: 0xa8b0b6, roughness: 0.55, metalness: 0.35 });
+  const doorMat = new THREE.MeshStandardMaterial({ color: 0x39424b, roughness: 0.7 });
+  for (const hx of [RUNWAY.x - 160, RUNWAY.x - 60, RUNWAY.x + 60]){
+    const hz = RUNWAY.z + 100;
+    const geo = new THREE.CylinderGeometry(16, 16, 46, 18, 1, false, 0, Math.PI);
+    geo.rotateZ(Math.PI / 2); // lay the arch along the runway (X)
+    const shell = new THREE.Mesh(geo, hangarMat);
+    shell.position.set(hx, 6.2, hz);
+    scene.add(shell);
+    enableShadows(shell);
+    // End caps + a dark door recess on the runway-facing side.
+    for (const s of [-1, 1]){
+      const cap = new THREE.Mesh(new THREE.CircleGeometry(16, 18, 0, Math.PI), hangarMat);
+      cap.position.set(hx + s * 23, 6.2, hz);
+      cap.rotation.y = s * Math.PI / 2;
+      scene.add(cap);
+      enableShadows(cap);
+    }
+    const door = new THREE.Mesh(new THREE.BoxGeometry(30, 11, 0.6), doorMat);
+    door.position.set(hx, 6.2 + 5.5, hz - 15.4);
+    scene.add(door);
+    addSolid(hx, 14, hz, 23, 8, 16, "hangar");
+  }
+  // --- Jet bridges from the terminal ------------------------------------------
+  const bridgeMat = new THREE.MeshStandardMaterial({ color: 0xc9ced2, roughness: 0.5, metalness: 0.3 });
+  for (const bx of [RUNWAY.x - 75, RUNWAY.x - 15]){
+    const br = new THREE.Mesh(new THREE.BoxGeometry(3.4, 4.2, 34), bridgeMat);
+    br.position.set(bx, y + 4.5, RUNWAY.z - 46);
+    br.rotation.y = bx < RUNWAY.x - 40 ? 0.35 : -0.2;
+    scene.add(br);
+    enableShadows(br);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, y + 4.5 - 6.5, 6), bridgeMat);
+    leg.position.set(bx, (y + 4.5 + 6.5) / 2, RUNWAY.z - 46);
+    scene.add(leg);
+  }
+  // --- PAPI lights (two white, two red) ---------------------------------------
+  const papiWhite = new THREE.MeshBasicMaterial({ color: 0xfff6e0 });
+  const papiRed = new THREE.MeshBasicMaterial({ color: 0xff4438 });
+  lampMats.push(papiWhite);
+  for (let i = 0; i < 4; i++){
+    const p = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.8, 2.6), i < 2 ? papiWhite : papiRed);
+    p.position.set(RUNWAY.x - 215 + i * 9, y + 2.2, RUNWAY.z + 34);
+    scene.add(p);
+  }
+  // --- Approach lighting out over the water to the west ------------------------
+  const apMat = new THREE.MeshBasicMaterial({ color: 0xffe9b0 });
+  lampMats.push(apMat);
+  const apLights = new THREE.InstancedMesh(new THREE.SphereGeometry(0.9, 8, 6), apMat, 14);
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < 14; i++){
+    const ax = RUNWAY.x - 290 - i * 32;
+    dummy.position.set(ax, Math.max(terrainHeight(ax, RUNWAY.z), SEA) + 2.2, RUNWAY.z);
+    dummy.updateMatrix();
+    apLights.setMatrixAt(i, dummy.matrix);
+  }
+  apLights.instanceMatrix.needsUpdate = true;
+  scene.add(apLights);
+  // --- Taxiway centerline paint --------------------------------------------------
+  function taxiTexture(){
+    const cv = document.createElement("canvas");
+    cv.width = 256; cv.height = 64;
+    const x = cv.getContext("2d");
+    x.clearRect(0, 0, 256, 64);
+    x.fillStyle = "#e8c531";
+    for (let i = 0; i < 4; i++) x.fillRect(i * 64 + 10, 28, 40, 8);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.userData.keep = true;
+    return t;
+  }
+  function taxiStrip(w, d, x, z, rotY){
+    const t = taxiTexture();
+    t.repeat.set(Math.max(1, Math.round(w / 26)), 1);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d),
+      new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    m.rotation.z = rotY || 0;
+    m.position.set(x, 7.22, z);
+    m.renderOrder = 1;
+    scene.add(m);
+  }
+  taxiStrip(500, 5, RUNWAY.x, RUNWAY.z + 62, 0);          // parallel taxiway
+  taxiStrip(5, 90, RUNWAY.x - 40, RUNWAY.z - 15, 0);       // terminal connector
+  taxiStrip(5, 70, RUNWAY.x + 120, RUNWAY.z + 30, 0);      // hangar connector
 })();
 (function landmarks(){
   const lx = -330, lz = 568, base = terrainHeight(lx, lz);

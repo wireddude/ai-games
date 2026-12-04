@@ -66,9 +66,14 @@ Check items off as they ship. Verify JS edits with: extract the `<script type="m
 - Status: node --check passed. Browser test: rooflines no longer bare rectangles, facades catch
   light unevenly, terrain has grain not flat wash, no double plane shadow.
 
-### Chunk 7 — airport & waves  ⬜ TODO (session 6)
-- [ ] #5 Airport: hangars, jet bridges, PAPI, approach lights, taxiway markings.
-- [ ] #7 Waves: higher amplitudes, secondary chop, whitecap foam in the fragment shader.
+### Chunk 7 — airport & waves  ✅ DONE (session 6)
+- [x] #5 Airport: three arched hangars (with end caps, doors, collision), two jet bridges with
+      support legs, PAPI light bank (2 white/2 red, night-brightened via lampMats), 14 instanced
+      approach lights out over the water, and three canvas-textured taxiway centerline strips.
+- [x] #7 Waves: amplitudes 0.5/0.36/0.18 → 1.25/0.85/0.5 plus a 4th chop term (0.25); analytic
+      normals updated to match; whitecap foam via smoothstep on combined crest height.
+- Status: node --check passed. Browser test: hangars solid (crash message works), waves read
+      bigger with whitecaps, approach/PAPI lights glow at night, taxiway lines visible.
 
 ### Chunk 8 (optional) — aircraft & polish  ⬜ TODO
 - [ ] #8 Fuselage lathe segments up, nacelle detail, wingtip vortices.
