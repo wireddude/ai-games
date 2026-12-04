@@ -106,9 +106,9 @@ Check items off as they ship. Verify JS edits with: extract the `<script type="m
       shiny lip + chevrons, hard turns shed tip wisps, corners slightly darkened, clouds
       fluffier, horizon has a haze band, no console errors, FPS unchanged.
 
-## Chunk 4 (optional) — quality rebuild hitch  ⬜ TODO (session 4, only if #12 still felt)
-- [ ] #12 `setQuality()` rebuilds env synchronously → chunk the build across frames or show a
-      "REBUILDING…" toast; maybe defer until after Chunk 3 (heightmap may already hide the cost).
+## Chunk 4 (optional) — quality rebuild hitch  ⏭ SKIPPED (session 7)
+- [x] #12 User confirmed no stuttering when switching quality — heightmap bake (chunk 3) already
+      hides the cost. No action needed unless it's ever felt again.
 
 ## Browser test checklist (run after each chunk)
 1. Open `skyfusion-v2.html`, FLY, confirm HUD numbers update and throttle bars move.
