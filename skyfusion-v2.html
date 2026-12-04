@@ -93,6 +93,8 @@
     font:900 16px/18px sans-serif;color:#ffb15e;text-shadow:0 0 8px #ff6a2a;text-align:center}
   #hurt{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;
     background:radial-gradient(circle at center, transparent 45%, rgba(160,16,28,.62));transition:opacity .15s}
+  #vignette{position:fixed;inset:0;z-index:2;pointer-events:none;
+    background:radial-gradient(ellipse at 50% 46%, transparent 58%, rgba(8,12,18,.40) 100%)}
   #start,#crash,#pause{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:22px}
   #start{background:radial-gradient(90% 70% at 50% 18%, rgba(40,110,150,.38), rgba(5,12,20,.72))}
   #crash{background:rgba(8,10,16,.45);display:none}
@@ -141,6 +143,7 @@
 </style>
 </head>
 <body>
+  <div id="vignette"></div>
   <div id="hurt"></div>
   <div id="stats" class="hud glass">
     <div class="cell"><span class="k">SPEED</span><b id="spd">0</b><small>KT</small></div>
@@ -461,6 +464,8 @@ const skyMat = new THREE.ShaderMaterial({
       vec3 d = normalize(vDir);
       vec3 col = mix(hor, top, smoothstep(0.0, 0.62, d.y));
       col = mix(bot, col, smoothstep(-0.2, 0.06, d.y));
+      // Soft haze band hugging the horizon — reads as distance haze at any sun angle.
+      col = mix(col, hor * 1.10, smoothstep(0.16, 0.0, abs(d.y)) * 0.45);
       float s = max(dot(d, normalize(sun)), 0.0);
       col += (glowCol * 0.6 + vec3(0.4)) * smoothstep(0.9990, 0.9996, s) * discStr;
       col += glowCol * pow(s, 36.0) * 0.42 * glowStr;
@@ -623,15 +628,29 @@ buildStars();
 
 /* ---------- soft dressing ---------- */
 function puffTexture(){
-  const S = 128, cv = document.createElement("canvas");
+  const S = 256, cv = document.createElement("canvas");
   cv.width = cv.height = S;
   const x = cv.getContext("2d");
-  const g = x.createRadialGradient(S * 0.5, S * 0.52, 4, S / 2, S / 2, S / 2);
-  g.addColorStop(0, "rgba(255,255,255,0.85)");
-  g.addColorStop(0.35, "rgba(255,255,255,0.45)");
-  g.addColorStop(0.7, "rgba(236,244,252,0.12)");
-  g.addColorStop(1, "rgba(236,244,252,0)");
-  x.fillStyle = g; x.fillRect(0, 0, S, S);
+  const rng = mulberry(21);
+  // Several overlapping soft lobes give a fluffier silhouette than one radial blob.
+  for (let i = 0; i < 6; i++){
+    const cx = S * (0.30 + rng() * 0.40), cy = S * (0.34 + rng() * 0.30);
+    const r = S * (0.16 + rng() * 0.17);
+    const g = x.createRadialGradient(cx, cy, r * 0.15, cx, cy, r);
+    g.addColorStop(0, "rgba(255,255,255,0.80)");
+    g.addColorStop(0.55, "rgba(244,250,255,0.38)");
+    g.addColorStop(1, "rgba(236,244,252,0)");
+    x.fillStyle = g;
+    x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill();
+  }
+  // Fade the outer margin so the sprite quad edge never shows.
+  const mask = x.createRadialGradient(S / 2, S / 2, S * 0.32, S / 2, S / 2, S * 0.5);
+  mask.addColorStop(0, "rgba(0,0,0,0)");
+  mask.addColorStop(1, "rgba(0,0,0,1)");
+  x.globalCompositeOperation = "destination-out";
+  x.fillStyle = mask;
+  x.fillRect(0, 0, S, S);
+  x.globalCompositeOperation = "source-over";
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   t.userData.keep = true;
@@ -1732,7 +1751,7 @@ function buildPlayer(){
   const fuse = new THREE.Mesh(fuselageGeo([
     [0.05, -4.15], [0.34, -3.85], [0.78, -3.0], [1.02, -1.5], [1.12, 0.4],
     [1.02, 1.7], [0.78, 2.9], [0.4, 3.85], [0.08, 4.55]
-  ], 20), body);
+  ], 28), body);
   g.add(fuse);
   const wing = new THREE.Mesh(taperedWing(7.4, 2.5, 1.15, 0.16, 0.85), wingM);
   wing.position.set(0, 0.15, -0.15);
@@ -1782,7 +1801,7 @@ function buildEnemyMesh(){
   const hot = new THREE.MeshStandardMaterial({ color: 0xd24a3e, roughness: 0.4, metalness: 0.15, emissive: 0x4a140f, emissiveIntensity: 0.4 });
   g.add(new THREE.Mesh(fuselageGeo([
     [0.04, -3.5], [0.42, -3.2], [0.7, -1.8], [0.78, 0.2], [0.62, 1.8], [0.28, 3.3], [0.04, 4.15]
-  ], 16), body));
+  ], 22), body));
   const wing = new THREE.Mesh(taperedWing(6.2, 2.05, 0.85, 0.12, 1.55), wingM);
   wing.position.set(0, 0.05, 0.2);
   g.add(wing);
@@ -1894,7 +1913,7 @@ function buildDreamliner(){
   const fuse = new THREE.Mesh(fuselageGeo([
     [0.03, 6.6], [0.3, 6.1], [0.55, 5.2], [0.72, 3.4], [0.8, 0.6],
     [0.78, -1.6], [0.66, -3.6], [0.44, -5.2], [0.2, -6.2], [0.05, -6.7]
-  ], 22), white);
+  ], 30), white);
   g.add(fuse);
   const bellyStrip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.3, 11.5), belly);
   bellyStrip.position.set(0.8, -0.1, -0.3);
@@ -1921,21 +1940,41 @@ function buildDreamliner(){
   cock.position.set(0, 0.55, -5.5);
   g.add(cock);
   // Big underwing turbofans (the 787's signature large-diameter engines).
-  const engGeo = new THREE.CylinderGeometry(0.62, 0.68, 1.9, 14);
+  const engGeo = new THREE.CylinderGeometry(0.62, 0.68, 1.9, 20);
   engGeo.rotateX(Math.PI / 2);
-  const fanGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.2, 14);
+  const fanGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.2, 20);
   fanGeo.rotateX(Math.PI / 2);
+  // Chevrons + polished lip ring give the nacelle a real intake/exhaust profile.
+  const lipGeo = new THREE.TorusGeometry(0.6, 0.075, 8, 22);
+  const nozzleGeo = new THREE.CylinderGeometry(0.5, 0.62, 0.5, 20);
+  nozzleGeo.rotateX(Math.PI / 2);
+  const chevronGeo = new THREE.ConeGeometry(0.07, 0.28, 4);
+  const lipMat = new THREE.MeshStandardMaterial({ color: 0xe8edf2, roughness: 0.18, metalness: 0.75 });
   for (const s of [-1, 1]){
     const eng = new THREE.Mesh(engGeo, engM);
     eng.position.set(s * 3.7, -0.72, 1.0);
     g.add(eng);
-    const intake = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.28, 14), dark);
+    const intake = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.28, 20), dark);
     intake.geometry.rotateX(Math.PI / 2);
     intake.position.set(s * 3.7, -0.72, 0.02);
     g.add(intake);
     const fan = new THREE.Mesh(fanGeo, new THREE.MeshStandardMaterial({ color: 0x2a2f36, roughness: 0.3, metalness: 0.6 }));
     fan.position.set(s * 3.7, -0.72, 0.1);
     g.add(fan);
+    const lip = new THREE.Mesh(lipGeo, lipMat);
+    lip.position.set(s * 3.7, -0.72, -0.02);
+    g.add(lip);
+    const nozzle = new THREE.Mesh(nozzleGeo, dark);
+    nozzle.position.set(s * 3.7, -0.72, 2.1);
+    g.add(nozzle);
+    for (let c = 0; c < 8; c++){
+      const a = c / 8 * Math.PI * 2;
+      const ch = new THREE.Mesh(chevronGeo, lipMat);
+      ch.position.set(s * 3.7 + Math.cos(a) * 0.6, -0.72 + Math.sin(a) * 0.6, 2.32);
+      ch.rotation.x = Math.PI / 2;
+      ch.rotation.z = a + Math.PI / 2;
+      g.add(ch);
+    }
   }
   attachGear(g, [
     [0, -0.35, -4.8, 1.15, false],
@@ -2076,7 +2115,7 @@ function cyclePlane(){
 const MAXC = 120;
 const cPos = new Float32Array(MAXC * 3), cLifeA = new Float32Array(MAXC), cSize = new Float32Array(MAXC), cSeed = new Float32Array(MAXC);
 const cLife = new Float32Array(MAXC), cMax = new Float32Array(MAXC);
-let cHead = 0, cEmit = 0;
+let cHead = 0, cEmit = 0, cEmitV = 0;
 let cGeo = null, cMat = null;
 for (let i = 0; i < MAXC; i++){ cPos[i * 3 + 1] = -9999; cSeed[i] = rnd(); cSize[i] = 2.6 + rnd() * 4; }
 cGeo = new THREE.BufferGeometry();
@@ -2123,6 +2162,25 @@ function updateContrail(dt){
       cMax[i] = 1.6 + Math.random() * 1.2; cLife[i] = cMax[i]; cLifeA[i] = 1.0;
     }
   } else cEmit = 0;
+  // Wingtip vortices: hard maneuvering (high roll/pitch rate) sheds short vapour wisps
+  // from BOTH tips. Rates decay each frame so level flight never emits them.
+  bodyRates.p *= Math.max(0, 1 - dt * 5);
+  bodyRates.r *= Math.max(0, 1 - dt * 5);
+  const vm = (state.started && !state.dead && !flight.landed)
+    ? clamp((Math.abs(bodyRates.r) * 0.9 + Math.abs(bodyRates.p) * 0.5 - 1.1) / 1.4, 0, 1) : 0;
+  if (vm > 0.04){
+    cEmitV += dt * 26 * vm;
+    while (cEmitV >= 1){
+      cEmitV -= 1;
+      for (const tipLocal of [planeTips.tipL, planeTips.tipR]){
+        _tip.copy(tipLocal);
+        plane.localToWorld(_tip);
+        const i = cHead; cHead = (cHead + 1) % MAXC;
+        cPos[i * 3] = _tip.x; cPos[i * 3 + 1] = _tip.y; cPos[i * 3 + 2] = _tip.z;
+        cMax[i] = 0.55 + Math.random() * 0.35; cLife[i] = cMax[i]; cLifeA[i] = 1.0;
+      }
+    }
+  } else cEmitV = 0;
   cMat.uniforms.uT.value = elapsedGlobal;
   cGeo.attributes.position.needsUpdate = true;
   cGeo.attributes.aLife.needsUpdate = true;
@@ -2177,7 +2235,10 @@ function syncPlane(){
   writePlane();
   flight.prev.copy(flight.pos);
 }
+// Last applied angular rates — lets cosmetics (wingtip vortices) react to hard maneuvering.
+const bodyRates = { p: 0, r: 0 };
 function integrateBody(pitchRate, rollRate, yawRate, dt){
+  bodyRates.p = pitchRate; bodyRates.r = rollRate;
   qPitch.setFromAxisAngle(axX, pitchRate * dt);
   flight.q.multiply(qPitch);
   if (rollRate){

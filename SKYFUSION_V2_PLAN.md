@@ -93,9 +93,18 @@ Check items off as they ship. Verify JS edits with: extract the `<script type="m
       color and silhouette, podiums at tower bases, red beacons blink at night, skyline has tint
       variety, no console errors, FPS unchanged.
 
-### Chunk 8 (optional) — aircraft & polish  ⬜ TODO
-- [ ] #8 Fuselage lathe segments up, nacelle detail, wingtip vortices.
-- [ ] #9 CSS vignette, 256² cloud puffs, horizon haze band.
+### Chunk 8 — aircraft & polish  ✅ DONE (session 7)
+- [x] #8 Fuselage lathe segments up: fighter 20→28, enemy 16→22, 787 22→30 (smoother silhouette,
+      negligible cost). 787 engines gained a polished intake lip ring (torus), exhaust nozzle,
+      and 8 chevron tabs per nacelle. Wingtip vortices: `bodyRates` tracks applied pitch/roll
+      rates (decays each frame); hard maneuvering sheds short vapour wisps from BOTH tips via
+      the existing contrail particle pool (short 0.55–0.9 s lives, no new draw calls).
+- [x] #9 CSS vignette (`#vignette`, z-index 2, pointer-events none). Cloud puffs 128²→256² with
+      six overlapping lobes + edge-fade mask (fluffier, no quad edge). Sky shader gained a soft
+      horizon haze band (mixes toward hor colour within |d.y| < 0.16).
+- Status: node --check passed. Browser test: fuselages smooth up close, 787 intakes have a
+      shiny lip + chevrons, hard turns shed tip wisps, corners slightly darkened, clouds
+      fluffier, horizon has a haze band, no console errors, FPS unchanged.
 
 ## Chunk 4 (optional) — quality rebuild hitch  ⬜ TODO (session 4, only if #12 still felt)
 - [ ] #12 `setQuality()` rebuilds env synchronously → chunk the build across frames or show a
