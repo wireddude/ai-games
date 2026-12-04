@@ -379,9 +379,9 @@ function terrainColor(x, z, h, land, out){
 }
 
 const PRESETS = {
-  low:  { seg: 100, ocean: 36, clouds: 7,  hi: 3, palms: 22, cypress: 14, dpr: 1.15, foam: 40, shadow: 1024 },
-  med:  { seg: 136, ocean: 60, clouds: 11, hi: 5, palms: 46, cypress: 26, dpr: 1.5,  foam: 28, shadow: 1024 },
-  high: { seg: 176, ocean: 84, clouds: 20, hi: 9, palms: 68, cypress: 36, dpr: 2,    foam: 22, shadow: 2048 }
+  low:  { seg: 100, ocean: 72, clouds: 7,  hi: 3, palms: 22, cypress: 14, dpr: 1.15, foam: 40, shadow: 1024 },
+  med:  { seg: 136, ocean: 104, clouds: 11, hi: 5, palms: 46, cypress: 26, dpr: 1.5,  foam: 28, shadow: 1024 },
+  high: { seg: 176, ocean: 144, clouds: 20, hi: 9, palms: 68, cypress: 36, dpr: 2,    foam: 22, shadow: 2048 }
 };
 let quality = coarse ? "med" : "high";
 let qualityLock = false;
@@ -846,6 +846,10 @@ function buildOcean(){
         // Analytic derivatives of the same wave sum (no finite differences).
         float dhdx = 1.25 * 0.016 * c1 + 0.5 * 0.008 * c3 + 0.25 * 0.024 * c4;
         float dhdz = -0.85 * 0.013 * s2 + 0.5 * 0.008 * c3 - 0.25 * 0.019 * c4;
+        // High-frequency ripple detail so the surface reads as water even where the
+        // tessellation is too coarse to displace.
+        dhdx += sin(p.x * 0.11 + t * 2.2) * 0.045 + sin((p.x + p.y) * 0.07 - t * 1.4) * 0.03;
+        dhdz += sin(p.y * 0.13 - t * 1.7) * 0.045 + sin((p.x + p.y) * 0.07 - t * 1.4) * 0.03;
         vec3 N = normalize(vec3(-dhdx, 1.0, -dhdz));
         // Whitecap foam on wave crests.
         float crest = smoothstep(1.15, 1.85, s1 * 1.25 + c2 * 0.85 + s3 * 0.5 + s4 * 0.25);
