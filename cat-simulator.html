@@ -127,6 +127,13 @@ h1 { font-size: 22px; margin-bottom: 8px; color: #ffd54a; text-shadow: 0 0 10px 
 @media (pointer: coarse) {
   #touch-controls { display: block; }
 }
+@media (pointer: coarse) {
+  /* Keyboard instructions and title eat vertical space on phones and
+     shrink the game; touch controls are already shown instead. */
+  h1, .info { display: none; }
+  body { padding: 0; justify-content: flex-start; }
+  #gameCanvas { width: 100vw; max-width: 100vw; border: none; border-radius: 0; }
+}
 #joystick-zone {
   position: absolute;
   bottom: 20px;
