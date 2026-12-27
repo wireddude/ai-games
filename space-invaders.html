@@ -412,7 +412,10 @@
           // is 382px wide, so on a ~390px phone it starts already touching
           // both edges, "reaches edge" every frame, and descends 18px/frame
           // straight into an instant Fleet Breached.
-          const scale = Math.min(1, (canvas.width - 48) / (cols * 32 + (cols - 1) * 18));
+          // Cap at 72% of canvas width: a formation spanning the full width
+          // has no travel room, bounces every few frames, and descends
+          // 18px per bounce straight into an instant breach.
+          const scale = Math.min(1, (canvas.width * 0.72) / (cols * 32 + (cols - 1) * 18));
           const width = 32 * scale;
           const height = 22 * scale;
           const gapX = 18 * scale;
