@@ -52,7 +52,7 @@
       body { padding: 8px; align-items: flex-start; }
       #wrap { gap: 8px; }
       #touch-controls { display: flex; }
-      canvas { width: min(96vw, 720px); max-height: 58vh; }
+      canvas { width: min(96vw, 720px); max-height: 76vh; }
       #hint { font-size: 11px; }
     }
     @media (orientation: landscape) and (max-height: 520px) {
@@ -83,6 +83,10 @@
 
   <script>
     const canvas = document.getElementById('gameCanvas');
+    // Portrait phones: taller playfield instead of a small letterboxed one.
+    if (window.matchMedia('(pointer: coarse)').matches && window.innerHeight > window.innerWidth) {
+      canvas.height = 640;
+    }
     const ctx = canvas.getContext('2d');
     const scoreEl = document.getElementById('score');
     const levelEl = document.getElementById('level');
@@ -348,7 +352,8 @@
       if (paused && state === 'playing') {
         overlay('PAUSED', 'Press P to resume');
       } else if (state === 'ready') {
-        overlay('PRESS SPACE', 'or click to launch');
+        overlay(window.matchMedia('(pointer: coarse)').matches ? 'TAP LAUNCH' : 'PRESS SPACE',
+                window.matchMedia('(pointer: coarse)').matches ? 'or tap the field' : 'or click to launch');
       } else if (state === 'over') {
         overlay('GAME OVER', 'Score ' + score + ' — press R or Space to play again');
       }
