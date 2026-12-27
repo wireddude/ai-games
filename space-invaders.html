@@ -408,10 +408,15 @@
           const rows = Math.min(5 + Math.floor((state.level - 1) / 2), 7);
           const cols = Math.min(10, 7 + state.level);
           const enemies = [];
-          const width = 32;
-          const height = 22;
-          const gapX = 18;
-          const gapY = 18;
+          // Scale the formation to fit narrow (phone) canvases. Unscaled it
+          // is 382px wide, so on a ~390px phone it starts already touching
+          // both edges, "reaches edge" every frame, and descends 18px/frame
+          // straight into an instant Fleet Breached.
+          const scale = Math.min(1, (canvas.width - 48) / (cols * 32 + (cols - 1) * 18));
+          const width = 32 * scale;
+          const height = 22 * scale;
+          const gapX = 18 * scale;
+          const gapY = 18 * scale;
           const totalWidth = cols * width + (cols - 1) * gapX;
           const startX = (canvas.width - totalWidth) / 2;
           const startY = 74;
