@@ -1362,7 +1362,14 @@
             ctx.textAlign = 'left';
             ctx.font = '600 8.5px "Chakra Petch", sans-serif';
             ctx.fillStyle = '#cbd5e1';
-            const lines = [
+            const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
+            const lines = IS_TOUCH ? [
+                '◀ ▶ : MOVE',
+                '⟳ : ROTATE',
+                '▼ : SOFT DROP',
+                'DROP : HARD DROP',
+                'HOLD : HOLD PIECE'
+            ] : [
                 '←/→ : MOVE',
                 '↑/X/Z : ROTATE',
                 '↓ : SOFT DROP',
@@ -1399,12 +1406,12 @@
                 if (Math.floor(state.worldTime * 3) % 2 === 0) {
                     ctx.font = '700 12px "Chakra Petch", sans-serif';
                     ctx.fillStyle = '#facc15';
-                    ctx.fillText('PRESS ENTER OR SPACE', bx + BOARD_W * 0.5, by + 266);
+                    ctx.fillText(IS_TOUCH ? 'TAP ANY CONTROL' : 'PRESS ENTER OR SPACE', bx + BOARD_W * 0.5, by + 266);
                 }
 
                 ctx.font = '600 9.5px "Chakra Petch", sans-serif';
                 ctx.fillStyle = '#7dd3fc';
-                ctx.fillText('OR TAP ANY CONTROL TO START', bx + BOARD_W * 0.5, by + 292);
+                ctx.fillText(IS_TOUCH ? 'TO START' : 'OR TAP ANY CONTROL TO START', bx + BOARD_W * 0.5, by + 292);
             } else if (state.phase === 'paused') {
                 ctx.fillStyle = 'rgba(5, 9, 20, 0.82)';
                 ctx.fillRect(bx + 26, by + 195, BOARD_W - 52, 92);
@@ -1418,7 +1425,7 @@
                 ctx.fillText('PAUSED', bx + BOARD_W * 0.5, by + 234);
                 ctx.font = '600 10px "Chakra Petch", sans-serif';
                 ctx.fillStyle = '#cbd5e1';
-                ctx.fillText('PRESS P TO RESUME', bx + BOARD_W * 0.5, by + 260);
+                ctx.fillText(IS_TOUCH ? 'TAP PAUSE TO RESUME' : 'PRESS P TO RESUME', bx + BOARD_W * 0.5, by + 260);
             } else if (state.phase === 'gameover') {
                 ctx.fillStyle = 'rgba(10, 6, 16, 0.88)';
                 ctx.fillRect(bx + 18, by + 160, BOARD_W - 36, 166);
@@ -1440,7 +1447,7 @@
                 if (Math.floor(state.worldTime * 3) % 2 === 0) {
                     ctx.font = '700 11px "Chakra Petch", sans-serif';
                     ctx.fillStyle = '#facc15';
-                    ctx.fillText('PRESS ENTER OR SPACE TO PLAY AGAIN', bx + BOARD_W * 0.5, by + 294);
+                    ctx.fillText(IS_TOUCH ? 'TAP ANY CONTROL TO PLAY AGAIN' : 'PRESS ENTER OR SPACE TO PLAY AGAIN', bx + BOARD_W * 0.5, by + 294);
                 }
             }
         }
