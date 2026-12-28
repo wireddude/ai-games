@@ -107,7 +107,7 @@
     </main>
 
     <!-- Touch / On-Screen Control Deck (Mobile, Tablet & Pointer Friendly) -->
-    <footer class="w-full max-w-3xl flex items-center justify-between gap-2 px-2 pb-1 z-20">
+    <footer class="w-full max-w-3xl flex items-center justify-between gap-2 px-2 pb-3 z-20 mt-auto">
         <!-- Left Movement & Soft Drop Cluster -->
         <div class="flex items-center gap-1.5 sm:gap-2">
             <button id="pad-left" aria-label="Move Left" class="deck-btn w-11 h-11 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center text-sm text-sky-100 font-bold cursor-pointer">◀</button>
@@ -1054,10 +1054,10 @@
 
         // Logical layout geometry:
         // Left Side Panel (120px) + Board (10 * cell) + Right Side Panel (120px)
-        const CELL = 26;
+        const CELL = 30;
         const BOARD_W = BOARD_COLS * CELL;   // 260
         const BOARD_H = VISIBLE_ROWS * CELL; // 520
-        const SIDE_W = 124;
+        const SIDE_W = 88;
         const PAD_TOP = 16;
         const PAD_BOT = 16;
         const LOGICAL_W = SIDE_W + BOARD_W + SIDE_W; // 508
@@ -1184,7 +1184,7 @@
             ctx.font = '700 10px "Chakra Petch", sans-serif';
             ctx.textAlign = 'center';
             ctx.fillStyle = state.holdUsedThisTurn ? '#64748b' : '#7dd3fc';
-            ctx.fillText('HOLD [C]', 10 + (SIDE_W - 20) * 0.5, by + 16);
+            ctx.fillText(window.matchMedia('(pointer: coarse)').matches ? 'HOLD' : 'HOLD [C]', 10 + (SIDE_W - 20) * 0.5, by + 16);
             drawMiniPiece(state.holdType, 10, by + 22, SIDE_W - 20, 68, state.holdUsedThisTurn);
 
             // Score / Best / Level / Lines readouts
@@ -1362,7 +1362,14 @@
             ctx.textAlign = 'left';
             ctx.font = '600 8.5px "Chakra Petch", sans-serif';
             ctx.fillStyle = '#cbd5e1';
-            const lines = [
+            const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
+            const lines = IS_TOUCH ? [
+                '◀ ▶ : MOVE',
+                '⟳ : ROTATE',
+                '▼ : SOFT DROP',
+                'DROP : HARD DROP',
+                'HOLD : HOLD PIECE'
+            ] : [
                 '←/→ : MOVE',
                 '↑/X/Z : ROTATE',
                 '↓ : SOFT DROP',
@@ -1399,12 +1406,12 @@
                 if (Math.floor(state.worldTime * 3) % 2 === 0) {
                     ctx.font = '700 12px "Chakra Petch", sans-serif';
                     ctx.fillStyle = '#facc15';
-                    ctx.fillText('PRESS ENTER OR SPACE', bx + BOARD_W * 0.5, by + 266);
+                    ctx.fillText(IS_TOUCH ? 'TAP ANY CONTROL' : 'PRESS ENTER OR SPACE', bx + BOARD_W * 0.5, by + 266);
                 }
 
                 ctx.font = '600 9.5px "Chakra Petch", sans-serif';
                 ctx.fillStyle = '#7dd3fc';
-                ctx.fillText('OR TAP ANY CONTROL TO START', bx + BOARD_W * 0.5, by + 292);
+                ctx.fillText(IS_TOUCH ? 'TO START' : 'OR TAP ANY CONTROL TO START', bx + BOARD_W * 0.5, by + 292);
             } else if (state.phase === 'paused') {
                 ctx.fillStyle = 'rgba(5, 9, 20, 0.82)';
                 ctx.fillRect(bx + 26, by + 195, BOARD_W - 52, 92);
@@ -1418,7 +1425,7 @@
                 ctx.fillText('PAUSED', bx + BOARD_W * 0.5, by + 234);
                 ctx.font = '600 10px "Chakra Petch", sans-serif';
                 ctx.fillStyle = '#cbd5e1';
-                ctx.fillText('PRESS P TO RESUME', bx + BOARD_W * 0.5, by + 260);
+                ctx.fillText(IS_TOUCH ? 'TAP PAUSE TO RESUME' : 'PRESS P TO RESUME', bx + BOARD_W * 0.5, by + 260);
             } else if (state.phase === 'gameover') {
                 ctx.fillStyle = 'rgba(10, 6, 16, 0.88)';
                 ctx.fillRect(bx + 18, by + 160, BOARD_W - 36, 166);
@@ -1440,7 +1447,7 @@
                 if (Math.floor(state.worldTime * 3) % 2 === 0) {
                     ctx.font = '700 11px "Chakra Petch", sans-serif';
                     ctx.fillStyle = '#facc15';
-                    ctx.fillText('PRESS ENTER OR SPACE TO PLAY AGAIN', bx + BOARD_W * 0.5, by + 294);
+                    ctx.fillText(IS_TOUCH ? 'TAP ANY CONTROL TO PLAY AGAIN' : 'PRESS ENTER OR SPACE TO PLAY AGAIN', bx + BOARD_W * 0.5, by + 294);
                 }
             }
         }
